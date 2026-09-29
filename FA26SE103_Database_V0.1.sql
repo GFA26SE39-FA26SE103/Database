@@ -38,20 +38,16 @@ CREATE TABLE dbo.UserAccount
     password_hash NVARCHAR(500) NOT NULL,
     full_name NVARCHAR(150) NOT NULL,
     status NVARCHAR(20) NOT NULL
-        CONSTRAINT DF_UserAccount_Status DEFAULT 'PENDING',
-    reviewed_by_user_id UNIQUEIDENTIFIER NULL,
-    reviewed_at DATETIME2(3) NULL,
+        CONSTRAINT DF_UserAccount_Status DEFAULT 'ACTIVE',
     created_at DATETIME2(3) NOT NULL
         CONSTRAINT DF_UserAccount_CreatedAt DEFAULT SYSUTCDATETIME(),
     updated_at DATETIME2(3) NOT NULL
         CONSTRAINT DF_UserAccount_UpdatedAt DEFAULT SYSUTCDATETIME(),
     CONSTRAINT UQ_UserAccount_Email UNIQUE (email),
     CONSTRAINT CK_UserAccount_Status
-        CHECK (status IN ('PENDING', 'ACTIVE', 'DISABLED')),
+        CHECK (status IN ('ACTIVE', 'DISABLED')),
     CONSTRAINT FK_UserAccount_Role
-        FOREIGN KEY (role_id) REFERENCES dbo.Role(role_id),
-    CONSTRAINT FK_UserAccount_ReviewedBy
-        FOREIGN KEY (reviewed_by_user_id) REFERENCES dbo.UserAccount(user_id)
+        FOREIGN KEY (role_id) REFERENCES dbo.Role(role_id)
 );
 GO
 
@@ -96,8 +92,12 @@ CREATE TABLE dbo.Floor
         FOREIGN KEY (supermarket_id) REFERENCES dbo.Supermarket(supermarket_id),
     CONSTRAINT UQ_Floor_Number UNIQUE (supermarket_id, floor_number),
     CONSTRAINT CK_Floor_MapSize
-        CHECK ((map_width IS NULL AND map_height IS NULL)
-            OR (map_width > 0 AND map_height > 0))
+    CHECK (
+        (map_width IS NULL AND map_height IS NULL)
+        OR
+        (map_width IS NOT NULL AND map_height IS NOT NULL
+         AND map_width > 0 AND map_height > 0)
+    )
 );
 GO
 
@@ -183,7 +183,7 @@ CREATE TABLE dbo.CameraConnection
     username NVARCHAR(150) NULL,
     credential_secret_ref NVARCHAR(500) NULL,
     is_enabled BIT NOT NULL
-        CONSTRAINT DF_CameraConnection_IsEnabled DEFAULT 1,
+        CONSTRAINT DF_CameraConnection_IsEnabled DEFAULT 0,
     last_tested_at DATETIME2(3) NULL,
     last_test_result NVARCHAR(20) NULL,
     last_test_message NVARCHAR(500) NULL,
