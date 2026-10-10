@@ -1,0 +1,2 @@
+# Logical exports contain the current database data and must not be committed.
+*_schema_data_*.sql
