@@ -53,13 +53,16 @@ BEGIN TRY
         incident_type_id uniqueidentifier NULL,
         incident_severity nvarchar(40) NULL;
 
-    ALTER TABLE dbo.ResponsePolicy WITH CHECK
-        ADD CONSTRAINT FK_ResponsePolicy_IncidentType
-        FOREIGN KEY (incident_type_id) REFERENCES dbo.IncidentType(incident_type_id);
+    /* Compile these constraints after SQL Server refreshes the new-column metadata. */
+    EXEC sys.sp_executesql N'
+        ALTER TABLE dbo.ResponsePolicy WITH CHECK
+            ADD CONSTRAINT FK_ResponsePolicy_IncidentType
+            FOREIGN KEY (incident_type_id) REFERENCES dbo.IncidentType(incident_type_id);';
 
-    ALTER TABLE dbo.ResponsePolicy
-        ADD CONSTRAINT CK_ResponsePolicy_IncidentSeverity
-        CHECK (incident_severity IS NULL OR LEN(LTRIM(RTRIM(incident_severity))) > 0);
+    EXEC sys.sp_executesql N'
+        ALTER TABLE dbo.ResponsePolicy
+            ADD CONSTRAINT CK_ResponsePolicy_IncidentSeverity
+            CHECK (incident_severity IS NULL OR LEN(LTRIM(RTRIM(incident_severity))) > 0);';
 
     /* ------------------------------------------------------------------
        User push-notification devices
