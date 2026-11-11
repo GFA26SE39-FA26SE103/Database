@@ -1,0 +1,123 @@
+# Database migrations
+
+Apply the reviewed historical chain through V9, then V10 reference/Incident SLA
+seeds. V11 is the coordinated operational SLA cutover, not a schema bootstrap.
+Do not rerun V9 against an already migrated database. V10's legacy diagnostic is
+guarded for use after V11; its seed behavior is unchanged.
+
+## V11 operational SLA cutover
+
+File: `FA26SE103_Database_V11_Operational_SLA_Cutover.sql`.
+Runtime source after matching Backend deployment: `SLAPolicy`/`SLAPolicyAction`.
+Operational policy matching uses enabled `OPERATIONAL_EVENT` + `event_type_id`,
+**not** SLA priority. The filtered unique index enforces that key. Incident
+policy rows and all Incident indexes remain unchanged.
+
+| Conceptual event | Accepted persisted alias | SLA priority | Response/resolution/offer (seconds) | Critical task type |
+| --- | --- | --- | --- | --- |
+| LONG_QUEUE | LONG_QUEUE | HIGH | 180 / 1800 / 45 | TT-01 |
+| EXCESSIVE_WAITING_TIME | EXCESSIVE_WAIT | MEDIUM | 300 / 3600 / 60 | TT-02 |
+| OVERCROWDING_CONGESTION | CONGESTION | CRITICAL | 60 / 900 / 20 | TT-03 |
+| CHECKOUT_CAPACITY_ISSUE | CHECKOUT_CAPACITY | MEDIUM | 300 / 3600 / 60 | TT-05 |
+
+Either conceptual code or alias is accepted, but **both present is an error**.
+The catalog is never renamed; persisted IDs are used. All four event types must
+be ACTIVE, task codes must exist, and exactly one OPERATOR role must exist.
+TT-03 is explicitly confirmed for congestion; TT-04 is not inferred/selected.
+
+Each policy has two enabled AUTOMATIC actions:
+
+- `{"alert_level":"WARNING"}` → `NOTIFY_OPERATOR`, OPERATOR target role,
+  parameters `{}`.
+- `{"alert_level":"CRITICAL"}` → `CREATE_OPERATIONAL_TASK`, no forced target
+  role (Backend specialty eligibility applies), parameters such as
+  `{"taskTypeCode":"TT-03"}`. The camel-case key follows Backend
+  `TaskParameters` serialization with `JsonSerializerDefaults.Web`; optional
+  `title` and `instructions` are omitted to use runtime defaults.
+
+### Exact execution switches
+
+Run the complete file as one batch in a dedicated connection to the intended database with a principal
+that can inspect metadata and perform the migration. There is no connection
+configuration or hardcoded database name. Do not wrap it in another transaction.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `@ApplyChanges` | `0` | Seed, replace operational index, validate, report proposed rows, then **ROLLBACK**. No legacy DROP is executed in preview. `1` enables COMMIT. |
+| `@DropLegacyTables` | `0` | Only `1` together with apply enables child-first legacy DROP. |
+| `@ExpectedDatabase` | `NULL` | Optional context guard in preview; required exact intended database name to commit. |
+| `@BackupVerified` | `0` | Set to `1` only after verifying a current restorable backup. Required to commit. |
+| `@WritersStopped` | `0` | Set to `1` only after stopping old Backend/workers and policy-admin writers. Required to commit. |
+| `@SlaBackendVerified` | `0` | Set to `1` only after verifying the deployed replacement has no legacy runtime/readiness dependency. Required for apply+drop. |
+
+The script uses literal `SET LOCK_TIMEOUT 10000` (10 seconds per lock wait).
+Like the other session SET options, it remains in effect on success/failure;
+close the dedicated connection afterward. Change this literal deliberately if
+the maintenance window needs a different ceiling. Dynamic SET in a separate
+batch would not govern the migration statements in the outer batch.
+See Microsoft's [SET option scope](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-statements-transact-sql)
+and [LOCK_TIMEOUT](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-lock-timeout-transact-sql) documentation.
+
+**No backup or stopped-writer confirmation has been established by this change.**
+Leave apply/drop at zero for review. Preview results tagged
+`PROPOSED_IN_TRANSACTION` are not persisted; final `ROLLED_BACK` counts describe
+the original state, so zero persisted operational seeds can be expected.
+
+A staged seed/index-only commit is possible with apply=1, drop=0, explicit
+database, backup=1 and writers-stopped=1. It retains both legacy tables and does
+not switch an old Backend's runtime source. Do not resume incompatible writers
+or treat this stage as final cutover. Full cutover additionally requires
+drop=1 and SLA-backend-verified=1. Switches are operator assertions, not automated
+proof of backup, deployment or stopped processes.
+
+### Fail-closed behavior, reruns and preservation
+
+- Reject partial legacy-table presence, unexpected inbound FKs to either legacy
+  table, missing canonical legacy FK, and enabled SLA DML triggers. Do not remove
+  dependencies automatically. A permission/DDL error rolls back the transaction.
+- Reject duplicate enabled operational policies, unapproved/NULL enabled event
+  scopes, ambiguous disabled candidates, duplicate enabled alert actions and
+  malformed/unsupported enabled conditions. Resolve these deliberately first.
+- Reuse the one enabled policy/action, otherwise the single disabled candidate,
+  otherwise insert. Disabled historical alternatives are retained. Existing
+  approved-scope priority/timings and matched action configuration are normalized
+  to the approved seed contract; do not use reruns to preserve later admin edits.
+- Preserve policy/action IDs and creation times. Existing policy versions advance
+  once only when policy or action configuration changes. New policies start at 1.
+  Existing `warning_percent` is retained; new policies use the V9 default 80.
+- Four enabled operational policies/eight enabled actions must validate before
+  any drop. No legacy action data is blindly copied. Both legacy tables may be
+  absent on a rerun only when the V11 operational index already exists; all
+  legacy counts/drops are dynamic SQL to avoid binding dropped objects.
+- The transaction drops **only** `ResponsePolicyAction`, then `ResponsePolicy`,
+  and only with the explicit apply/drop gates. `OperationalEvent`, `Incident`,
+  `TaskAssignmentHistory`, Tasks, notifications and all other history are neither
+  updated nor deleted. Existing SLA snapshots/deadlines are not backfilled.
+- Configuration tables take exclusive transaction locks, including in preview.
+  Cost grows with configuration rows/index size, not event/audit volume. Schedule
+  a maintenance window; lock timeout is not a total execution-time limit. Event
+  and audit row counts are intentionally not scanned by V11; the operator may
+  compare read-only pre/post counts separately with writers stopped.
+
+### Validation and rollback checklist
+
+1. Review V9/V10 prerequisites, alias resolution, dependencies, backup and Backend
+   compatibility. Keep credentials and legacy action diagnostics out of source.
+2. Run the default rollback preview with a client configured to stop/report SQL
+   errors. Expect four proposed policies, eight actions, final `ROLLED_BACK`, both
+   legacy tables still present, and original persisted counts/index definition.
+   Static SQL parsing alone does not prove engine compilation; the target-engine
+   rollback preview is a separate validation step owned by the database operator.
+3. Repeat preview to check no persisted changes. Before approved apply, verify a
+   restorable backup, stopped writers and the SLA-only Backend/compatibility API.
+4. After approved apply/drop, verify four/eight persisted operational rows, no
+   duplicate enabled scope, only `event_type_id` in the new unique key, all
+   Incident indexes intact, and both legacy object IDs NULL. Repeat V11 preview
+   after drop to confirm dropped-object-safe reruns.
+5. Backend owner verifies one WARNING notification, one CRITICAL task and immutable
+   timing snapshot, no duplicate action/task, and task offer timeout behavior.
+
+Errors and default preview roll back seed/index changes. A committed legacy drop
+requires restoring the verified backup plus coordinated Backend rollback; do not
+recreate empty legacy tables or discard event/audit rows. This Database-only
+delivery does not execute SQL or prove live deployment/runtime behavior.
