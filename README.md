@@ -1,5 +1,14 @@
 # Database migrations
 
+## V19 remove Zone area
+
+`FA26SE103_Database_V19_Remove_Zone_Area.sql` idempotently removes the obsolete
+`dbo.Zone.area_m2` column and normalizes the `CONGESTION` catalog measurement to
+`PEOPLE_COUNT`. Overcrowding now uses the current people count inside the camera
+ROI; it does not calculate people per square metre. Run the script
+after deploying matching Backend and Frontend contracts. If the column is already
+absent, the script commits without changing data.
+
 Apply the reviewed historical chain through V9, then V10 reference/Incident SLA
 seeds. V11 is the coordinated operational SLA cutover, not a schema bootstrap.
 Do not rerun V9 against an already migrated database. V10's legacy diagnostic is
