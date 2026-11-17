@@ -1,13 +1,18 @@
 # Database migrations
 
-## V19 remove Zone area
+## V20 measured Zone area for Crowd Density
 
-`FA26SE103_Database_V19_Remove_Zone_Area.sql` idempotently removes the obsolete
-`dbo.Zone.area_m2` column and normalizes the `CONGESTION` catalog measurement to
-`PEOPLE_COUNT`. Overcrowding now uses the current people count inside the camera
-ROI; it does not calculate people per square metre. Run the script
-after deploying matching Backend and Frontend contracts. If the column is already
-absent, the script commits without changing data.
+The Backend requires `dbo.Zone.area_m2 decimal(12,2) NULL`. Dev already has this
+column. For an environment where it was dropped, apply
+`FA26SE103_Database_V20_Ensure_Zone_Area.sql` before deploying the matching Backend.
+The script leaves existing area values and event/rule catalog rows intact.
+Re-enter surveyed areas if the column had previously been dropped.
+
+`FA26SE103_Database_V19_Remove_Zone_Area.sql` is superseded. Skip that historical
+script when preparing a database for this release. The separate V19
+`Multiple_Camera_Zone_ROIs` migration remains applicable. The congestion rule's
+unit selects the measurement: `PEOPLE` counts people and `PEOPLE_PER_M2`
+uses the measured area. Both supported catalog measurement names remain compatible.
 
 Apply the reviewed historical chain through V9, then V10 reference/Incident SLA
 seeds. V11 is the coordinated operational SLA cutover, not a schema bootstrap.
