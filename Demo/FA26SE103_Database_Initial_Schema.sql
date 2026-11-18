@@ -1,0 +1,2565 @@
+-- FA26SE103 schema reset. Run against the user database selected in your SQL client.
+-- WARNING: Deletes ALL user tables and their data in that database before recreating this schema.
+-- No database creation, file paths, logins, users, seed data, or test rows.
+-- Current Backend still expects legacy nullable columns/index names; checks below forbid their obsolete Incident paths.
+-- Run as one script in one SQL Server session. Verify the selected database before execution.
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+IF DB_NAME() IN (N'master',N'model',N'msdb',N'tempdb')
+BEGIN
+    RAISERROR(N'Select a user database; system databases cannot be reset.',16,1);
+    SET NOEXEC ON;
+END
+GO
+-- Remove foreign keys first so tables can be dropped regardless of dependency order.
+BEGIN TRY
+    BEGIN TRANSACTION;
+    DECLARE @dropSql nvarchar(max);
+    SELECT @dropSql = STRING_AGG(CONVERT(nvarchar(max),
+        N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(parent_object_id))
+        + N' DROP CONSTRAINT ' + QUOTENAME(name) + N';'), CHAR(10))
+    FROM sys.foreign_keys
+    WHERE parent_object_id IN (SELECT object_id FROM sys.tables WHERE is_ms_shipped = 0);
+    IF @dropSql IS NOT NULL EXEC sys.sp_executesql @dropSql;
+
+    SELECT @dropSql = STRING_AGG(CONVERT(nvarchar(max),
+        N'DROP TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N';'), CHAR(10))
+    FROM sys.tables WHERE is_ms_shipped = 0;
+    IF @dropSql IS NOT NULL EXEC sys.sp_executesql @dropSql;
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    DECLARE @resetError nvarchar(2048) = ERROR_MESSAGE();
+    RAISERROR(N'Table reset failed: %s',16,1,@resetError);
+    SET NOEXEC ON;
+END CATCH;
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[AuditLog](
+	[audit_log_id] [uniqueidentifier] NOT NULL,
+	[user_id] [uniqueidentifier] NULL,
+	[action] [nvarchar](100) NOT NULL,
+	[entity_type] [nvarchar](100) NOT NULL,
+	[entity_id] [uniqueidentifier] NULL,
+	[old_values_json] [nvarchar](max) NULL,
+	[new_values_json] [nvarchar](max) NULL,
+	[reason] [nvarchar](2000) NULL,
+	[ip_address] [nvarchar](45) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[result_status] [nvarchar](40) NULL,
+ CONSTRAINT [PK_AuditLog] PRIMARY KEY CLUSTERED
+(
+	[audit_log_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Camera](
+	[camera_id] [uniqueidentifier] NOT NULL,
+	[floor_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](50) NOT NULL,
+	[name] [nvarchar](100) NOT NULL,
+	[manufacturer] [nvarchar](100) NULL,
+	[model] [nvarchar](100) NULL,
+	[serial_number] [nvarchar](150) NULL,
+	[installed_at] [datetime2](3) NULL,
+	[warranty_expires_at] [datetime2](3) NULL,
+	[map_x] [decimal](9, 6) NULL,
+	[map_y] [decimal](9, 6) NULL,
+	[map_rotation_deg] [decimal](6, 2) NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[health_status] [nvarchar](20) NOT NULL,
+	[last_seen_at] [datetime2](3) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[last_maintenance_at] [datetime2](3) NULL,
+	[last_maintenance_note] [nvarchar](1000) NULL,
+ CONSTRAINT [PK_Camera] PRIMARY KEY CLUSTERED
+(
+	[camera_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Camera_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CameraCheckoutMapping](
+	[mapping_id] [uniqueidentifier] NOT NULL,
+	[camera_id] [uniqueidentifier] NOT NULL,
+	[checkout_counter_id] [uniqueidentifier] NOT NULL,
+	[lane_roi] [nvarchar](max) NOT NULL,
+	[staff_roi] [nvarchar](max) NOT NULL,
+	[is_enabled] [bit] NOT NULL,
+	[is_queue_source] [bit] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[service_roi] [nvarchar](max) NULL,
+ CONSTRAINT [PK_CameraCheckoutMapping] PRIMARY KEY CLUSTERED
+(
+	[mapping_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_CameraCheckoutMapping_Camera_Counter] UNIQUE NONCLUSTERED
+(
+	[camera_id] ASC,
+	[checkout_counter_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CameraConnection](
+	[connection_id] [uniqueidentifier] NOT NULL,
+	[camera_id] [uniqueidentifier] NOT NULL,
+	[source_type] [nvarchar](20) NOT NULL,
+	[protocol] [nvarchar](20) NOT NULL,
+	[stream_uri] [nvarchar](1000) NOT NULL,
+	[snapshot_uri] [nvarchar](1000) NULL,
+	[username] [nvarchar](150) NULL,
+	[credential_secret_ref] [nvarchar](500) NULL,
+	[is_enabled] [bit] NOT NULL,
+	[last_tested_at] [datetime2](3) NULL,
+	[last_test_result] [nvarchar](20) NULL,
+	[last_test_message] [nvarchar](500) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_CameraConnection] PRIMARY KEY CLUSTERED
+(
+	[connection_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_CameraConnection_Camera] UNIQUE NONCLUSTERED
+(
+	[camera_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CameraHealthEvent](
+	[health_event_id] [uniqueidentifier] NOT NULL,
+	[camera_id] [uniqueidentifier] NOT NULL,
+	[event_type] [nvarchar](50) NOT NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[detected_at] [datetime2](3) NOT NULL,
+	[investigated_by_user_id] [uniqueidentifier] NULL,
+	[investigated_at] [datetime2](3) NULL,
+	[resolved_at] [datetime2](3) NULL,
+	[resolution_note] [nvarchar](1000) NULL,
+ CONSTRAINT [PK_CameraHealthEvent] PRIMARY KEY CLUSTERED
+(
+	[health_event_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CameraZoneMapping](
+	[camera_zone_id] [uniqueidentifier] NOT NULL,
+	[camera_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[roi_polygon] [nvarchar](max) NOT NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_CameraZoneMapping] PRIMARY KEY CLUSTERED
+(
+	[camera_zone_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CheckoutCounter](
+	[checkout_counter_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](50) NOT NULL,
+	[name] [nvarchar](100) NOT NULL,
+	[is_enabled] [bit] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_CheckoutCounter] PRIMARY KEY CLUSTERED
+(
+	[checkout_counter_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_CheckoutCounter_Zone_Code] UNIQUE NONCLUSTERED
+(
+	[zone_id] ASC,
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Floor](
+	[floor_id] [uniqueidentifier] NOT NULL,
+	[supermarket_id] [uniqueidentifier] NOT NULL,
+	[floor_number] [int] NOT NULL,
+	[name] [nvarchar](100) NOT NULL,
+	[map_asset_url] [nvarchar](1000) NULL,
+	[map_width] [int] NULL,
+	[map_height] [int] NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Floor] PRIMARY KEY CLUSTERED
+(
+	[floor_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Floor_Number] UNIQUE NONCLUSTERED
+(
+	[supermarket_id] ASC,
+	[floor_number] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Incident](
+	[incident_id] [uniqueidentifier] NOT NULL,
+	[incident_type_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[reported_by_user_id] [uniqueidentifier] NULL,
+	[source_type] [nvarchar](20) NOT NULL,
+	[title] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](2000) NULL,
+	[status] [nvarchar](30) NOT NULL,
+	[status_reason] [nvarchar](1000) NULL,
+	[closed_at] [datetime2](3) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[staff_report_id] [uniqueidentifier] NULL,
+	[monitoring_rule_id] [uniqueidentifier] NULL,
+	[sla_policy_id] [uniqueidentifier] NULL,
+	[sla_snapshot_json] [nvarchar](max) NULL,
+	[resolution_deadline_at] [datetime2](3) NULL,
+	[mitigated_at] [datetime2](3) NULL,
+ CONSTRAINT [PK_Incident] PRIMARY KEY CLUSTERED
+(
+	[incident_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[IncidentMedia](
+	[incident_media_id] [uniqueidentifier] NOT NULL,
+	[incident_id] [uniqueidentifier] NOT NULL,
+	[media_type] [nvarchar](50) NOT NULL,
+	[file_url] [nvarchar](2000) NOT NULL,
+	[uploaded_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_IncidentMedia] PRIMARY KEY CLUSTERED
+(
+	[incident_media_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[IncidentType](
+	[incident_type_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](50) NOT NULL,
+	[name] [nvarchar](100) NOT NULL,
+	[description] [nvarchar](500) NULL,
+	[requires_before_photo] [bit] NOT NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_IncidentType] PRIMARY KEY CLUSTERED
+(
+	[incident_type_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_IncidentType_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[MonitoringConfiguration](
+	[config_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[name] [nvarchar](100) NOT NULL,
+	[confidence_threshold] [decimal](5, 4) NOT NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[created_by_user_id] [uniqueidentifier] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_MonitoringConfiguration] PRIMARY KEY CLUSTERED
+(
+	[config_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_MonitoringConfiguration_Zone] UNIQUE NONCLUSTERED
+(
+	[zone_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[MonitoringRule](
+	[rule_id] [uniqueidentifier] NOT NULL,
+	[config_id] [uniqueidentifier] NOT NULL,
+	[incident_type_id] [uniqueidentifier] NULL,
+	[warning_threshold] [decimal](18, 4) NOT NULL,
+	[critical_threshold] [decimal](18, 4) NOT NULL,
+	[threshold_unit] [nvarchar](30) NOT NULL,
+	[sustain_sec] [int] NOT NULL,
+	[cooldown_sec] [int] NOT NULL,
+	[parameters_json] [nvarchar](max) NULL,
+	[enabled] [bit] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[event_type_id] [uniqueidentifier] NULL,
+	[outcome_type] [nvarchar](40) NOT NULL,
+	[clear_duration_sec] [int] NOT NULL,
+ CONSTRAINT [PK_MonitoringRule] PRIMARY KEY CLUSTERED
+(
+	[rule_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Notification](
+	[notification_id] [uniqueidentifier] NOT NULL,
+	[task_id] [uniqueidentifier] NULL,
+	[incident_id] [uniqueidentifier] NULL,
+	[camera_id] [uniqueidentifier] NULL,
+	[notification_type] [nvarchar](60) NOT NULL,
+	[title] [nvarchar](200) NOT NULL,
+	[message] [nvarchar](4000) NOT NULL,
+	[severity] [nvarchar](40) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[event_id] [uniqueidentifier] NULL,
+ CONSTRAINT [PK_Notification] PRIMARY KEY CLUSTERED
+(
+	[notification_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[NotificationRecipient](
+	[notification_recipient_id] [uniqueidentifier] NOT NULL,
+	[notification_id] [uniqueidentifier] NOT NULL,
+	[user_id] [uniqueidentifier] NOT NULL,
+	[delivery_channel] [nvarchar](40) NOT NULL,
+	[delivery_status] [nvarchar](40) NOT NULL,
+	[recipient_reason] [nvarchar](1000) NULL,
+	[delivered_at] [datetime2](3) NULL,
+	[read_at] [datetime2](3) NULL,
+	[attempt_count] [int] NOT NULL,
+	[last_attempt_at] [datetime2](3) NULL,
+	[provider_status] [nvarchar](200) NULL,
+ CONSTRAINT [PK_NotificationRecipient] PRIMARY KEY CLUSTERED
+(
+	[notification_recipient_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_NotificationRecipient] UNIQUE NONCLUSTERED
+(
+	[notification_id] ASC,
+	[user_id] ASC,
+	[delivery_channel] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[OperationalEvent](
+	[event_id] [uniqueidentifier] NOT NULL,
+	[camera_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[rule_id] [uniqueidentifier] NULL,
+	[metric_value] [decimal](18, 4) NOT NULL,
+	[detected_at] [datetime2](3) NOT NULL,
+	[metadata_json] [nvarchar](max) NULL,
+	[status] [nvarchar](30) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[event_type_id] [uniqueidentifier] NOT NULL,
+	[priority] [nvarchar](40) NOT NULL,
+	[last_observed_at] [datetime2](3) NOT NULL,
+	[cleared_at] [datetime2](3) NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_OperationalEvent] PRIMARY KEY CLUSTERED
+(
+	[event_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[OperationalEventType](
+	[event_type_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](100) NOT NULL,
+	[name] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](1000) NULL,
+	[measurement_type] [nvarchar](100) NOT NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_OperationalEventType] PRIMARY KEY CLUSTERED
+(
+	[event_type_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_OperationalEventType_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Recommendation](
+	[recommendation_id] [uniqueidentifier] NOT NULL,
+	[supermarket_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NULL,
+	[recommendation_type] [nvarchar](100) NOT NULL,
+	[title] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](4000) NOT NULL,
+	[supporting_data_json] [nvarchar](max) NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[reviewed_by_user_id] [uniqueidentifier] NULL,
+	[reviewed_at] [datetime2](3) NULL,
+	[generated_at] [datetime2](3) NOT NULL,
+	[expires_at] [datetime2](3) NULL,
+	[event_id] [uniqueidentifier] NULL,
+ CONSTRAINT [PK_Recommendation] PRIMARY KEY CLUSTERED
+(
+	[recommendation_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Role](
+	[role_id] [uniqueidentifier] NOT NULL,
+	[name] [nvarchar](50) NOT NULL,
+	[description] [nvarchar](255) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Role] PRIMARY KEY CLUSTERED
+(
+	[role_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Role_Name] UNIQUE NONCLUSTERED
+(
+	[name] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ServiceHealthEvent](
+	[health_event_id] [uniqueidentifier] NOT NULL,
+	[service_name] [nvarchar](200) NOT NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[error_summary] [nvarchar](2000) NULL,
+	[detected_at] [datetime2](3) NOT NULL,
+	[resolved_at] [datetime2](3) NULL,
+ CONSTRAINT [PK_ServiceHealthEvent] PRIMARY KEY CLUSTERED
+(
+	[health_event_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Shift](
+	[shift_id] [uniqueidentifier] NOT NULL,
+	[supermarket_id] [uniqueidentifier] NOT NULL,
+	[name] [nvarchar](200) NOT NULL,
+	[start_time] [time](0) NOT NULL,
+	[end_time] [time](0) NOT NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[week_start] [date] NOT NULL,
+ CONSTRAINT [PK_Shift] PRIMARY KEY CLUSTERED
+(
+	[shift_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ShiftAssignment](
+	[shift_assignment_id] [uniqueidentifier] NOT NULL,
+	[user_id] [uniqueidentifier] NOT NULL,
+	[shift_id] [uniqueidentifier] NOT NULL,
+	[work_date] [date] NOT NULL,
+	[check_in_at] [datetime2](3) NULL,
+	[check_out_at] [datetime2](3) NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_ShiftAssignment] PRIMARY KEY CLUSTERED
+(
+	[shift_assignment_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_ShiftAssignment_User_Shift_Date] UNIQUE NONCLUSTERED
+(
+	[user_id] ASC,
+	[shift_id] ASC,
+	[work_date] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ShiftSwapRequest](
+	[swap_request_id] [uniqueidentifier] NOT NULL,
+	[request_type] [nvarchar](40) NOT NULL,
+	[requested_by_user_id] [uniqueidentifier] NOT NULL,
+	[requester_shift_assignment_id] [uniqueidentifier] NOT NULL,
+	[target_user_id] [uniqueidentifier] NULL,
+	[target_shift_assignment_id] [uniqueidentifier] NULL,
+	[reason_code] [nvarchar](100) NULL,
+	[note] [nvarchar](1000) NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[target_responded_at] [datetime2](3) NULL,
+	[decided_by_user_id] [uniqueidentifier] NULL,
+	[decided_at] [datetime2](3) NULL,
+	[decision_note] [nvarchar](1000) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[expires_at] [datetime2](3) NULL,
+	[cancelled_by_user_id] [uniqueidentifier] NULL,
+	[cancelled_at] [datetime2](3) NULL,
+	[cancellation_reason] [nvarchar](1000) NULL,
+ CONSTRAINT [PK_ShiftSwapRequest] PRIMARY KEY CLUSTERED
+(
+	[swap_request_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[SLAPolicy](
+	[policy_id] [uniqueidentifier] NOT NULL,
+	[is_enabled] [bit] NOT NULL,
+	[version] [int] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[problem_domain] [nvarchar](40) NOT NULL,
+	[event_type_id] [uniqueidentifier] NULL,
+	[incident_type_id] [uniqueidentifier] NULL,
+	[priority_code] [nvarchar](40) NOT NULL,
+	[response_target_sec] [int] NOT NULL,
+	[resolution_target_sec] [int] NOT NULL,
+	[offer_timeout_sec] [int] NOT NULL,
+	[warning_percent] [int] NOT NULL,
+	[task_type_id] [uniqueidentifier] NULL,
+ CONSTRAINT [PK_SLAPolicy] PRIMARY KEY CLUSTERED
+(
+	[policy_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[SLAPolicyAction](
+	[action_id] [uniqueidentifier] NOT NULL,
+	[policy_id] [uniqueidentifier] NOT NULL,
+	[action_type] [nvarchar](120) NOT NULL,
+	[target_role_id] [uniqueidentifier] NULL,
+	[execution_mode] [nvarchar](80) NOT NULL,
+	[condition_json] [nvarchar](max) NULL,
+	[action_parameters_json] [nvarchar](max) NULL,
+	[is_enabled] [bit] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_SLAPolicyAction] PRIMARY KEY CLUSTERED
+(
+	[action_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[StaffReport](
+	[report_id] [uniqueidentifier] NOT NULL,
+	[reported_by_user_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[title] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](4000) NULL,
+	[original_input_json] [nvarchar](max) NULL,
+	[ai_extracted_json] [nvarchar](max) NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[confirmed_at] [datetime2](3) NULL,
+	[classified_at] [datetime2](3) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[location_description] [nvarchar](1000) NULL,
+	[incident_type_id] [uniqueidentifier] NULL,
+	[report_category] [nvarchar](32) NULL,
+ CONSTRAINT [PK_StaffReport] PRIMARY KEY CLUSTERED
+(
+	[report_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[StaffReportMedia](
+	[media_id] [uniqueidentifier] NOT NULL,
+	[report_id] [uniqueidentifier] NOT NULL,
+	[uploaded_by_user_id] [uniqueidentifier] NOT NULL,
+	[media_type] [nvarchar](50) NOT NULL,
+	[storage_key] [nvarchar](1000) NOT NULL,
+	[content_type] [nvarchar](200) NOT NULL,
+	[size_bytes] [bigint] NOT NULL,
+	[uploaded_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_StaffReportMedia] PRIMARY KEY CLUSTERED
+(
+	[media_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[StaffSpecialty](
+	[specialty_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](100) NOT NULL,
+	[name] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](1000) NULL,
+ CONSTRAINT [PK_StaffSpecialty] PRIMARY KEY CLUSTERED
+(
+	[specialty_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_StaffSpecialty_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[StaffUnavailability](
+	[unavailability_id] [uniqueidentifier] NOT NULL,
+	[user_id] [uniqueidentifier] NOT NULL,
+	[start_at] [datetime2](3) NOT NULL,
+	[end_at] [datetime2](3) NOT NULL,
+	[note] [nvarchar](1000) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_StaffUnavailability] PRIMARY KEY CLUSTERED
+(
+	[unavailability_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[StaffZoneAssignment](
+	[staff_zone_assignment_id] [uniqueidentifier] NOT NULL,
+	[shift_assignment_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[assigned_at] [datetime2](3) NOT NULL,
+	[unassigned_at] [datetime2](3) NULL,
+ CONSTRAINT [PK_StaffZoneAssignment] PRIMARY KEY CLUSTERED
+(
+	[staff_zone_assignment_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Supermarket](
+	[supermarket_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](50) NOT NULL,
+	[name] [nvarchar](150) NOT NULL,
+	[address] [nvarchar](500) NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_Supermarket] PRIMARY KEY CLUSTERED
+(
+	[supermarket_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Supermarket_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[SystemSetting](
+	[setting_id] [uniqueidentifier] NOT NULL,
+	[setting_key] [nvarchar](200) NOT NULL,
+	[setting_value] [nvarchar](max) NOT NULL,
+	[value_type] [nvarchar](40) NOT NULL,
+	[updated_by_user_id] [uniqueidentifier] NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_SystemSetting] PRIMARY KEY CLUSTERED
+(
+	[setting_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_SystemSetting_Key] UNIQUE NONCLUSTERED
+(
+	[setting_key] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Task](
+	[task_id] [uniqueidentifier] NOT NULL,
+	[incident_id] [uniqueidentifier] NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[title] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](4000) NULL,
+	[priority] [nvarchar](40) NOT NULL,
+	[status] [nvarchar](60) NOT NULL,
+	[current_assignee_user_id] [uniqueidentifier] NULL,
+	[assigned_by_user_id] [uniqueidentifier] NULL,
+	[assigned_at] [datetime2](3) NULL,
+	[accepted_at] [datetime2](3) NULL,
+	[started_at] [datetime2](3) NULL,
+	[submitted_at] [datetime2](3) NULL,
+	[verified_by_user_id] [uniqueidentifier] NULL,
+	[verified_at] [datetime2](3) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[origin_type] [nvarchar](40) NOT NULL,
+	[event_id] [uniqueidentifier] NULL,
+	[staff_report_id] [uniqueidentifier] NULL,
+	[planned_start_at] [datetime2](3) NULL,
+	[rejection_count] [int] NOT NULL,
+	[task_type_id] [uniqueidentifier] NULL,
+	[sla_policy_id] [uniqueidentifier] NULL,
+	[sla_snapshot_json] [nvarchar](max) NULL,
+	[response_deadline_at] [datetime2](3) NULL,
+	[resolution_deadline_at] [datetime2](3) NULL,
+	[verification_mode] [nvarchar](40) NULL,
+	[verification_method] [nvarchar](80) NULL,
+	[is_mandatory] [bit] NOT NULL,
+ CONSTRAINT [PK_Task] PRIMARY KEY CLUSTERED
+(
+	[task_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[TaskAssignmentHistory](
+	[task_assignment_id] [uniqueidentifier] NOT NULL,
+	[task_id] [uniqueidentifier] NOT NULL,
+	[staff_user_id] [uniqueidentifier] NOT NULL,
+	[assigned_by_user_id] [uniqueidentifier] NULL,
+	[assignment_type] [nvarchar](40) NOT NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[assigned_at] [datetime2](3) NOT NULL,
+	[responded_at] [datetime2](3) NULL,
+	[ended_at] [datetime2](3) NULL,
+	[reason] [nvarchar](2000) NULL,
+ CONSTRAINT [PK_TaskAssignmentHistory] PRIMARY KEY CLUSTERED
+(
+	[task_assignment_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[TaskEvidence](
+	[evidence_id] [uniqueidentifier] NOT NULL,
+	[task_id] [uniqueidentifier] NOT NULL,
+	[submitted_by_user_id] [uniqueidentifier] NOT NULL,
+	[evidence_type] [nvarchar](50) NOT NULL,
+	[evidence_image] [nvarchar](2000) NULL,
+	[note] [nvarchar](2000) NULL,
+	[review_status] [nvarchar](40) NOT NULL,
+	[reject_reason] [nvarchar](2000) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_TaskEvidence] PRIMARY KEY CLUSTERED
+(
+	[evidence_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[TaskOffer](
+	[offer_id] [uniqueidentifier] NOT NULL,
+	[task_id] [uniqueidentifier] NOT NULL,
+	[staff_user_id] [uniqueidentifier] NOT NULL,
+	[dispatch_cycle_id] [uniqueidentifier] NOT NULL,
+	[wave_number] [int] NOT NULL,
+	[dispatch_scope] [nvarchar](80) NOT NULL,
+	[status] [nvarchar](40) NOT NULL,
+	[decline_reason_code] [nvarchar](200) NULL,
+	[offered_at] [datetime2](3) NOT NULL,
+	[expires_at] [datetime2](3) NOT NULL,
+	[responded_at] [datetime2](3) NULL,
+ CONSTRAINT [PK_TaskOffer] PRIMARY KEY CLUSTERED
+(
+	[offer_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_TaskOffer_Task_Cycle_Staff] UNIQUE NONCLUSTERED
+(
+	[task_id] ASC,
+	[dispatch_cycle_id] ASC,
+	[staff_user_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[TaskType](
+	[task_type_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](100) NOT NULL,
+	[name] [nvarchar](200) NOT NULL,
+	[description] [nvarchar](1000) NULL,
+	[required_specialty_id] [uniqueidentifier] NOT NULL,
+	[source_category] [nvarchar](200) NOT NULL,
+ CONSTRAINT [PK_TaskType] PRIMARY KEY CLUSTERED
+(
+	[task_type_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_TaskType_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[UserAccount](
+	[user_id] [uniqueidentifier] NOT NULL,
+	[role_id] [uniqueidentifier] NOT NULL,
+	[email] [nvarchar](255) NOT NULL,
+	[password_hash] [nvarchar](500) NOT NULL,
+	[full_name] [nvarchar](150) NOT NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[phone] [nvarchar](30) NULL,
+	[code] [nvarchar](50) NOT NULL,
+	[specialty_id] [uniqueidentifier] NULL,
+ CONSTRAINT [PK_UserAccount] PRIMARY KEY CLUSTERED
+(
+	[user_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_UserAccount_Code] UNIQUE NONCLUSTERED
+(
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_UserAccount_Email] UNIQUE NONCLUSTERED
+(
+	[email] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[UserDevice](
+	[device_id] [uniqueidentifier] NOT NULL,
+	[user_id] [uniqueidentifier] NOT NULL,
+	[fcm_token] [nvarchar](512) NOT NULL,
+	[platform] [nvarchar](40) NOT NULL,
+	[app_version] [nvarchar](100) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[last_seen_at] [datetime2](3) NULL,
+	[revoked_at] [datetime2](3) NULL,
+ CONSTRAINT [PK_UserDevice] PRIMARY KEY CLUSTERED
+(
+	[device_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_UserDevice_FcmToken] UNIQUE NONCLUSTERED
+(
+	[fcm_token] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Zone](
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[floor_id] [uniqueidentifier] NOT NULL,
+	[code] [nvarchar](50) NOT NULL,
+	[name] [nvarchar](100) NOT NULL,
+	[zone_type] [nvarchar](50) NULL,
+	[map_polygon] [nvarchar](max) NOT NULL,
+	[status] [nvarchar](20) NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[updated_at] [datetime2](3) NOT NULL,
+	[color_hex] [nvarchar](7) NULL,
+	[area_m2] [decimal](12, 2) NULL,
+	[min_staff] [int] NOT NULL,
+ CONSTRAINT [PK_Zone] PRIMARY KEY CLUSTERED
+(
+	[zone_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_Zone_Code] UNIQUE NONCLUSTERED
+(
+	[floor_id] ASC,
+	[code] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ZoneAdjacency](
+	[zone_adjacency_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[adjacent_zone_id] [uniqueidentifier] NOT NULL,
+	[created_at] [datetime2](3) NOT NULL,
+ CONSTRAINT [PK_ZoneAdjacency] PRIMARY KEY CLUSTERED
+(
+	[zone_adjacency_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_ZoneAdjacency_Pair] UNIQUE NONCLUSTERED
+(
+	[zone_id] ASC,
+	[adjacent_zone_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[ZoneMetric](
+	[metric_id] [uniqueidentifier] NOT NULL,
+	[zone_id] [uniqueidentifier] NOT NULL,
+	[camera_id] [uniqueidentifier] NULL,
+	[metric_type] [nvarchar](100) NOT NULL,
+	[metric_value] [decimal](18, 4) NOT NULL,
+	[unit] [nvarchar](60) NOT NULL,
+	[period_start] [datetime2](3) NOT NULL,
+	[period_end] [datetime2](3) NOT NULL,
+	[metadata_json] [nvarchar](max) NULL,
+	[created_at] [datetime2](3) NOT NULL,
+	[config_version] [int] NULL,
+ CONSTRAINT [PK_ZoneMetric] PRIMARY KEY CLUSTERED
+(
+	[metric_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_AuditLog_Entity] ON [dbo].[AuditLog]
+(
+	[entity_type] ASC,
+	[entity_id] ASC,
+	[created_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Camera_FloorId] ON [dbo].[Camera]
+(
+	[floor_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_Camera_HealthStatus] ON [dbo].[Camera]
+(
+	[health_status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_Camera_Status] ON [dbo].[Camera]
+(
+	[status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_CameraCheckoutMapping_CounterId] ON [dbo].[CameraCheckoutMapping]
+(
+	[checkout_counter_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_CameraCheckoutMapping_EnabledQueueSource] ON [dbo].[CameraCheckoutMapping]
+(
+	[checkout_counter_id] ASC
+)
+WHERE ([is_enabled]=(1) AND [is_queue_source]=(1))
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_CameraHealthEvent_Camera_DetectedAt] ON [dbo].[CameraHealthEvent]
+(
+	[camera_id] ASC,
+	[detected_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_CameraHealthEvent_Status] ON [dbo].[CameraHealthEvent]
+(
+	[status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_CameraZoneMapping_Camera_Zone] ON [dbo].[CameraZoneMapping]
+(
+	[camera_id] ASC,
+	[zone_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_CameraZoneMapping_ZoneId] ON [dbo].[CameraZoneMapping]
+(
+	[zone_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Floor_SupermarketId] ON [dbo].[Floor]
+(
+	[supermarket_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Incident_MonitoringRuleId] ON [dbo].[Incident]
+(
+	[monitoring_rule_id] ASC
+)
+WHERE ([monitoring_rule_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Incident_ResolutionDeadline_Open] ON [dbo].[Incident]
+(
+	[resolution_deadline_at] ASC
+)
+WHERE ([resolution_deadline_at] IS NOT NULL AND [closed_at] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Incident_SLAPolicyId] ON [dbo].[Incident]
+(
+	[sla_policy_id] ASC
+)
+WHERE ([sla_policy_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Incident_Zone_Type_Closed] ON [dbo].[Incident]
+(
+	[zone_id] ASC,
+	[incident_type_id] ASC,
+	[closed_at] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_Incident_Open_MonitoringRule_Zone_Type] ON [dbo].[Incident]
+(
+	[monitoring_rule_id] ASC,
+	[zone_id] ASC,
+	[incident_type_id] ASC
+)
+WHERE ([closed_at] IS NULL AND [monitoring_rule_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_Incident_StaffReport] ON [dbo].[Incident]
+(
+	[staff_report_id] ASC
+)
+WHERE ([staff_report_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_MonitoringRule_ConfigId] ON [dbo].[MonitoringRule]
+(
+	[config_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_MonitoringRule_EventTypeId] ON [dbo].[MonitoringRule]
+(
+	[event_type_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_MonitoringRule_IncidentTypeId] ON [dbo].[MonitoringRule]
+(
+	[incident_type_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_EventType] ON [dbo].[MonitoringRule]
+(
+	[config_id] ASC,
+	[event_type_id] ASC
+)
+WHERE ([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_IncidentType] ON [dbo].[MonitoringRule]
+(
+	[config_id] ASC,
+	[incident_type_id] ASC
+)
+WHERE ([outcome_type]=N'INCIDENT' AND [incident_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_OperationalEvent_EventType_Time] ON [dbo].[OperationalEvent]
+(
+	[event_type_id] ASC,
+	[detected_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_OperationalEvent_Zone_Time] ON [dbo].[OperationalEvent]
+(
+	[zone_id] ASC,
+	[detected_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_OperationalEvent_Active_Rule_Zone] ON [dbo].[OperationalEvent]
+(
+	[rule_id] ASC,
+	[zone_id] ASC
+)
+WHERE ([cleared_at] IS NULL AND [rule_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_ServiceHealthEvent_Service_DetectedAt] ON [dbo].[ServiceHealthEvent]
+(
+	[service_name] ASC,
+	[detected_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_ServiceHealthEvent_Unresolved] ON [dbo].[ServiceHealthEvent]
+(
+	[service_name] ASC,
+	[status] ASC,
+	[detected_at] DESC
+)
+WHERE ([resolved_at] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UQ_Shift_Supermarket_Week_Name] ON [dbo].[Shift]
+(
+	[supermarket_id] ASC,
+	[week_start] ASC,
+	[name] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_ShiftSwapRequest_ExpiresAt] ON [dbo].[ShiftSwapRequest]
+(
+	[expires_at] ASC
+)
+WHERE ([expires_at] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_ShiftSwapRequest_Requester_CreatedAt] ON [dbo].[ShiftSwapRequest]
+(
+	[requested_by_user_id] ASC,
+	[created_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_ShiftSwapRequest_Status_CreatedAt] ON [dbo].[ShiftSwapRequest]
+(
+	[status] ASC,
+	[created_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_ShiftSwapRequest_Target_Status] ON [dbo].[ShiftSwapRequest]
+(
+	[target_user_id] ASC,
+	[status] ASC
+)
+WHERE ([target_user_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_SLAPolicy_EventTypeId] ON [dbo].[SLAPolicy]
+(
+	[event_type_id] ASC
+)
+WHERE ([event_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_SLAPolicy_IncidentTypeId] ON [dbo].[SLAPolicy]
+(
+	[incident_type_id] ASC
+)
+WHERE ([incident_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_SLAPolicy_Enabled_IncidentFallback] ON [dbo].[SLAPolicy]
+(
+	[problem_domain] ASC
+)
+WHERE ([is_enabled]=(1) AND [problem_domain]=N'INCIDENT' AND [incident_type_id] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_SLAPolicy_Enabled_IncidentScope] ON [dbo].[SLAPolicy]
+(
+	[incident_type_id] ASC
+)
+WHERE ([is_enabled]=(1) AND [problem_domain]=N'INCIDENT')
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_SLAPolicy_Enabled_IncidentType] ON [dbo].[SLAPolicy]
+(
+	[incident_type_id] ASC
+)
+WHERE ([is_enabled]=(1) AND [problem_domain]=N'INCIDENT' AND [incident_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_SLAPolicy_Enabled_OperationalEventType] ON [dbo].[SLAPolicy]
+(
+	[event_type_id] ASC
+)
+WHERE ([is_enabled]=(1) AND [problem_domain]=N'OPERATIONAL_EVENT')
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_SLAPolicy_Enabled_StandaloneTaskType] ON [dbo].[SLAPolicy]
+(
+	[task_type_id] ASC
+)
+WHERE ([is_enabled]=(1) AND [problem_domain]=N'STANDALONE_TASK' AND [task_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_SLAPolicyAction_PolicyId] ON [dbo].[SLAPolicyAction]
+(
+	[policy_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_SLAPolicyAction_TargetRoleId] ON [dbo].[SLAPolicyAction]
+(
+	[target_role_id] ASC
+)
+WHERE ([target_role_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_StaffReport_IncidentType] ON [dbo].[StaffReport]
+(
+	[incident_type_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_StaffReportMedia_Report_UploadedAt] ON [dbo].[StaffReportMedia]
+(
+	[report_id] ASC,
+	[uploaded_at] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_StaffZoneAssignment_Active] ON [dbo].[StaffZoneAssignment]
+(
+	[shift_assignment_id] ASC,
+	[zone_id] ASC
+)
+WHERE ([unassigned_at] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_Assignee_Status] ON [dbo].[Task]
+(
+	[current_assignee_user_id] ASC,
+	[status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_PlannedStart_Open] ON [dbo].[Task]
+(
+	[planned_start_at] ASC
+)
+WHERE ([planned_start_at] IS NOT NULL AND [started_at] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_ResolutionDeadline_Open] ON [dbo].[Task]
+(
+	[resolution_deadline_at] ASC
+)
+WHERE ([resolution_deadline_at] IS NOT NULL AND [verified_at] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_ResponseDeadline_Open] ON [dbo].[Task]
+(
+	[response_deadline_at] ASC
+)
+WHERE ([response_deadline_at] IS NOT NULL AND [accepted_at] IS NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_SLAPolicyId] ON [dbo].[Task]
+(
+	[sla_policy_id] ASC
+)
+WHERE ([sla_policy_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_TaskTypeId] ON [dbo].[Task]
+(
+	[task_type_id] ASC
+)
+WHERE ([task_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_Task_Zone_Status] ON [dbo].[Task]
+(
+	[zone_id] ASC,
+	[status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_TaskOffer_Staff_Status_Expiry] ON [dbo].[TaskOffer]
+(
+	[staff_user_id] ASC,
+	[status] ASC,
+	[expires_at] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_TaskOffer_Task_Status] ON [dbo].[TaskOffer]
+(
+	[task_id] ASC,
+	[status] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_TaskOffer_Accepted_Task] ON [dbo].[TaskOffer]
+(
+	[task_id] ASC
+)
+WHERE ([status]=N'ACCEPTED')
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_TaskType_RequiredSpecialtyId] ON [dbo].[TaskType]
+(
+	[required_specialty_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_UserAccount_RoleId] ON [dbo].[UserAccount]
+(
+	[role_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_UserAccount_SpecialtyId] ON [dbo].[UserAccount]
+(
+	[specialty_id] ASC
+)
+WHERE ([specialty_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_UserDevice_User_RevokedAt] ON [dbo].[UserDevice]
+(
+	[user_id] ASC,
+	[revoked_at] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+CREATE NONCLUSTERED INDEX [IX_Zone_FloorId] ON [dbo].[Zone]
+(
+	[floor_id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+SET ANSI_PADDING ON
+GO
+CREATE NONCLUSTERED INDEX [IX_ZoneMetric_Zone_Type_Period] ON [dbo].[ZoneMetric]
+(
+	[zone_id] ASC,
+	[metric_type] ASC,
+	[period_start] DESC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+ALTER TABLE [dbo].[AuditLog] ADD  CONSTRAINT [DF_AuditLog_Id]  DEFAULT (newsequentialid()) FOR [audit_log_id]
+GO
+ALTER TABLE [dbo].[AuditLog] ADD  CONSTRAINT [DF_AuditLog_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Camera] ADD  DEFAULT (newsequentialid()) FOR [camera_id]
+GO
+ALTER TABLE [dbo].[Camera] ADD  CONSTRAINT [DF_Camera_Status]  DEFAULT ('INACTIVE') FOR [status]
+GO
+ALTER TABLE [dbo].[Camera] ADD  CONSTRAINT [DF_Camera_HealthStatus]  DEFAULT ('UNKNOWN') FOR [health_status]
+GO
+ALTER TABLE [dbo].[Camera] ADD  CONSTRAINT [DF_Camera_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Camera] ADD  CONSTRAINT [DF_Camera_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] ADD  DEFAULT (newsequentialid()) FOR [mapping_id]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] ADD  CONSTRAINT [DF_CameraCheckoutMapping_IsEnabled]  DEFAULT ((0)) FOR [is_enabled]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] ADD  CONSTRAINT [DF_CameraCheckoutMapping_IsQueueSource]  DEFAULT ((0)) FOR [is_queue_source]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] ADD  CONSTRAINT [DF_CameraCheckoutMapping_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] ADD  CONSTRAINT [DF_CameraCheckoutMapping_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[CameraConnection] ADD  DEFAULT (newsequentialid()) FOR [connection_id]
+GO
+ALTER TABLE [dbo].[CameraConnection] ADD  CONSTRAINT [DF_CameraConnection_IsEnabled]  DEFAULT ((0)) FOR [is_enabled]
+GO
+ALTER TABLE [dbo].[CameraConnection] ADD  CONSTRAINT [DF_CameraConnection_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[CameraConnection] ADD  CONSTRAINT [DF_CameraConnection_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[CameraHealthEvent] ADD  DEFAULT (newsequentialid()) FOR [health_event_id]
+GO
+ALTER TABLE [dbo].[CameraHealthEvent] ADD  CONSTRAINT [DF_CameraHealthEvent_Status]  DEFAULT ('OPEN') FOR [status]
+GO
+ALTER TABLE [dbo].[CameraHealthEvent] ADD  CONSTRAINT [DF_CameraHealthEvent_DetectedAt]  DEFAULT (sysutcdatetime()) FOR [detected_at]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] ADD  DEFAULT (newsequentialid()) FOR [camera_zone_id]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] ADD  CONSTRAINT [DF_CameraZoneMapping_Status]  DEFAULT ('ACTIVE') FOR [status]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] ADD  CONSTRAINT [DF_CameraZoneMapping_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] ADD  CONSTRAINT [DF_CameraZoneMapping_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[CheckoutCounter] ADD  DEFAULT (newsequentialid()) FOR [checkout_counter_id]
+GO
+ALTER TABLE [dbo].[CheckoutCounter] ADD  CONSTRAINT [DF_CheckoutCounter_IsEnabled]  DEFAULT ((0)) FOR [is_enabled]
+GO
+ALTER TABLE [dbo].[CheckoutCounter] ADD  CONSTRAINT [DF_CheckoutCounter_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[CheckoutCounter] ADD  CONSTRAINT [DF_CheckoutCounter_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[Floor] ADD  DEFAULT (newsequentialid()) FOR [floor_id]
+GO
+ALTER TABLE [dbo].[Floor] ADD  CONSTRAINT [DF_Floor_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Floor] ADD  CONSTRAINT [DF_Floor_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[Incident] ADD  CONSTRAINT [DF_Incident_Id]  DEFAULT (newsequentialid()) FOR [incident_id]
+GO
+ALTER TABLE [dbo].[Incident] ADD  CONSTRAINT [DF_Incident_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Incident] ADD  CONSTRAINT [DF_Incident_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[IncidentMedia] ADD  CONSTRAINT [DF_IncidentMedia_Id]  DEFAULT (newsequentialid()) FOR [incident_media_id]
+GO
+ALTER TABLE [dbo].[IncidentMedia] ADD  CONSTRAINT [DF_IncidentMedia_UploadedAt]  DEFAULT (sysutcdatetime()) FOR [uploaded_at]
+GO
+ALTER TABLE [dbo].[IncidentType] ADD  CONSTRAINT [DF_IncidentType_Id]  DEFAULT (newsequentialid()) FOR [incident_type_id]
+GO
+ALTER TABLE [dbo].[IncidentType] ADD  CONSTRAINT [DF_IncidentType_BeforePhoto]  DEFAULT ((0)) FOR [requires_before_photo]
+GO
+ALTER TABLE [dbo].[IncidentType] ADD  CONSTRAINT [DF_IncidentType_Status]  DEFAULT (N'ACTIVE') FOR [status]
+GO
+ALTER TABLE [dbo].[IncidentType] ADD  CONSTRAINT [DF_IncidentType_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[IncidentType] ADD  CONSTRAINT [DF_IncidentType_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] ADD  DEFAULT (newsequentialid()) FOR [config_id]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] ADD  CONSTRAINT [DF_MonitoringConfiguration_Confidence]  DEFAULT ((0.5000)) FOR [confidence_threshold]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] ADD  CONSTRAINT [DF_MonitoringConfiguration_Status]  DEFAULT ('DRAFT') FOR [status]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] ADD  CONSTRAINT [DF_MonitoringConfiguration_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] ADD  CONSTRAINT [DF_MonitoringConfiguration_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_Id]  DEFAULT (newsequentialid()) FOR [rule_id]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_Sustain]  DEFAULT ((30)) FOR [sustain_sec]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_Cooldown]  DEFAULT ((300)) FOR [cooldown_sec]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_Enabled]  DEFAULT ((1)) FOR [enabled]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_OutcomeType]  DEFAULT (N'OPERATIONAL_EVENT') FOR [outcome_type]
+GO
+ALTER TABLE [dbo].[MonitoringRule] ADD  CONSTRAINT [DF_MonitoringRule_ClearDuration]  DEFAULT ((60)) FOR [clear_duration_sec]
+GO
+ALTER TABLE [dbo].[Notification] ADD  CONSTRAINT [DF_Notification_Id]  DEFAULT (newsequentialid()) FOR [notification_id]
+GO
+ALTER TABLE [dbo].[Notification] ADD  CONSTRAINT [DF_Notification_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[NotificationRecipient] ADD  CONSTRAINT [DF_NotificationRecipient_Id]  DEFAULT (newsequentialid()) FOR [notification_recipient_id]
+GO
+ALTER TABLE [dbo].[NotificationRecipient] ADD  CONSTRAINT [DF_NotificationRecipient_AttemptCount]  DEFAULT ((0)) FOR [attempt_count]
+GO
+ALTER TABLE [dbo].[OperationalEvent] ADD  CONSTRAINT [DF_OperationalEvent_Id]  DEFAULT (newsequentialid()) FOR [event_id]
+GO
+ALTER TABLE [dbo].[OperationalEvent] ADD  CONSTRAINT [DF_OperationalEvent_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[OperationalEventType] ADD  CONSTRAINT [DF_OperationalEventType_Id]  DEFAULT (newsequentialid()) FOR [event_type_id]
+GO
+ALTER TABLE [dbo].[OperationalEventType] ADD  CONSTRAINT [DF_OperationalEventType_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[OperationalEventType] ADD  CONSTRAINT [DF_OperationalEventType_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[Recommendation] ADD  CONSTRAINT [DF_Recommendation_Id]  DEFAULT (newsequentialid()) FOR [recommendation_id]
+GO
+ALTER TABLE [dbo].[Recommendation] ADD  CONSTRAINT [DF_Recommendation_GeneratedAt]  DEFAULT (sysutcdatetime()) FOR [generated_at]
+GO
+ALTER TABLE [dbo].[Role] ADD  DEFAULT (newsequentialid()) FOR [role_id]
+GO
+ALTER TABLE [dbo].[Role] ADD  CONSTRAINT [DF_Role_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent] ADD  CONSTRAINT [DF_ServiceHealthEvent_Id]  DEFAULT (newsequentialid()) FOR [health_event_id]
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent] ADD  CONSTRAINT [DF_ServiceHealthEvent_DetectedAt]  DEFAULT (sysutcdatetime()) FOR [detected_at]
+GO
+ALTER TABLE [dbo].[Shift] ADD  CONSTRAINT [DF_Shift_Id]  DEFAULT (newsequentialid()) FOR [shift_id]
+GO
+ALTER TABLE [dbo].[Shift] ADD  CONSTRAINT [DF_Shift_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Shift] ADD  CONSTRAINT [DF_Shift_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[ShiftAssignment] ADD  CONSTRAINT [DF_ShiftAssignment_Id]  DEFAULT (newsequentialid()) FOR [shift_assignment_id]
+GO
+ALTER TABLE [dbo].[ShiftAssignment] ADD  CONSTRAINT [DF_ShiftAssignment_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[ShiftAssignment] ADD  CONSTRAINT [DF_ShiftAssignment_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] ADD  CONSTRAINT [DF_ShiftSwapRequest_Id]  DEFAULT (newsequentialid()) FOR [swap_request_id]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] ADD  CONSTRAINT [DF_ShiftSwapRequest_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] ADD  CONSTRAINT [DF_ShiftSwapRequest_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[SLAPolicy] ADD  CONSTRAINT [DF_SLAPolicy_Id]  DEFAULT (newsequentialid()) FOR [policy_id]
+GO
+ALTER TABLE [dbo].[SLAPolicy] ADD  CONSTRAINT [DF_SLAPolicy_Enabled]  DEFAULT ((1)) FOR [is_enabled]
+GO
+ALTER TABLE [dbo].[SLAPolicy] ADD  CONSTRAINT [DF_SLAPolicy_Version]  DEFAULT ((1)) FOR [version]
+GO
+ALTER TABLE [dbo].[SLAPolicy] ADD  CONSTRAINT [DF_SLAPolicy_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[SLAPolicy] ADD  CONSTRAINT [DF_SLAPolicy_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[SLAPolicy] ADD  CONSTRAINT [DF_SLAPolicy_WarningPercent]  DEFAULT ((80)) FOR [warning_percent]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] ADD  CONSTRAINT [DF_SLAPolicyAction_Id]  DEFAULT (newsequentialid()) FOR [action_id]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] ADD  CONSTRAINT [DF_SLAPolicyAction_Enabled]  DEFAULT ((1)) FOR [is_enabled]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] ADD  CONSTRAINT [DF_SLAPolicyAction_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] ADD  CONSTRAINT [DF_SLAPolicyAction_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[StaffReport] ADD  CONSTRAINT [DF_StaffReport_Id]  DEFAULT (newsequentialid()) FOR [report_id]
+GO
+ALTER TABLE [dbo].[StaffReport] ADD  CONSTRAINT [DF_StaffReport_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[StaffReport] ADD  CONSTRAINT [DF_StaffReport_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[StaffReportMedia] ADD  CONSTRAINT [DF_StaffReportMedia_Id]  DEFAULT (newsequentialid()) FOR [media_id]
+GO
+ALTER TABLE [dbo].[StaffReportMedia] ADD  CONSTRAINT [DF_StaffReportMedia_UploadedAt]  DEFAULT (sysutcdatetime()) FOR [uploaded_at]
+GO
+ALTER TABLE [dbo].[StaffSpecialty] ADD  CONSTRAINT [DF_StaffSpecialty_Id]  DEFAULT (newsequentialid()) FOR [specialty_id]
+GO
+ALTER TABLE [dbo].[StaffUnavailability] ADD  CONSTRAINT [DF_StaffUnavailability_Id]  DEFAULT (newsequentialid()) FOR [unavailability_id]
+GO
+ALTER TABLE [dbo].[StaffUnavailability] ADD  CONSTRAINT [DF_StaffUnavailability_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment] ADD  CONSTRAINT [DF_StaffZoneAssignment_Id]  DEFAULT (newsequentialid()) FOR [staff_zone_assignment_id]
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment] ADD  CONSTRAINT [DF_StaffZoneAssignment_AssignedAt]  DEFAULT (sysutcdatetime()) FOR [assigned_at]
+GO
+ALTER TABLE [dbo].[Supermarket] ADD  DEFAULT (newsequentialid()) FOR [supermarket_id]
+GO
+ALTER TABLE [dbo].[Supermarket] ADD  CONSTRAINT [DF_Supermarket_Status]  DEFAULT ('ACTIVE') FOR [status]
+GO
+ALTER TABLE [dbo].[Supermarket] ADD  CONSTRAINT [DF_Supermarket_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Supermarket] ADD  CONSTRAINT [DF_Supermarket_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[SystemSetting] ADD  CONSTRAINT [DF_SystemSetting_Id]  DEFAULT (newsequentialid()) FOR [setting_id]
+GO
+ALTER TABLE [dbo].[SystemSetting] ADD  CONSTRAINT [DF_SystemSetting_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[Task] ADD  CONSTRAINT [DF_Task_Id]  DEFAULT (newsequentialid()) FOR [task_id]
+GO
+ALTER TABLE [dbo].[Task] ADD  CONSTRAINT [DF_Task_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Task] ADD  CONSTRAINT [DF_Task_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[Task] ADD  CONSTRAINT [DF_Task_RejectionCount]  DEFAULT ((0)) FOR [rejection_count]
+GO
+ALTER TABLE [dbo].[Task] ADD  CONSTRAINT [DF_Task_IsMandatory]  DEFAULT ((0)) FOR [is_mandatory]
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory] ADD  CONSTRAINT [DF_TaskAssignmentHistory_Id]  DEFAULT (newsequentialid()) FOR [task_assignment_id]
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory] ADD  CONSTRAINT [DF_TaskAssignmentHistory_AssignedAt]  DEFAULT (sysutcdatetime()) FOR [assigned_at]
+GO
+ALTER TABLE [dbo].[TaskEvidence] ADD  CONSTRAINT [DF_TaskEvidence_Id]  DEFAULT (newsequentialid()) FOR [evidence_id]
+GO
+ALTER TABLE [dbo].[TaskEvidence] ADD  CONSTRAINT [DF_TaskEvidence_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[TaskOffer] ADD  CONSTRAINT [DF_TaskOffer_Id]  DEFAULT (newsequentialid()) FOR [offer_id]
+GO
+ALTER TABLE [dbo].[TaskOffer] ADD  CONSTRAINT [DF_TaskOffer_Status]  DEFAULT (N'PENDING') FOR [status]
+GO
+ALTER TABLE [dbo].[TaskOffer] ADD  CONSTRAINT [DF_TaskOffer_OfferedAt]  DEFAULT (sysutcdatetime()) FOR [offered_at]
+GO
+ALTER TABLE [dbo].[TaskType] ADD  CONSTRAINT [DF_TaskType_Id]  DEFAULT (newsequentialid()) FOR [task_type_id]
+GO
+ALTER TABLE [dbo].[UserAccount] ADD  DEFAULT (newsequentialid()) FOR [user_id]
+GO
+ALTER TABLE [dbo].[UserAccount] ADD  CONSTRAINT [DF_UserAccount_Status]  DEFAULT (N'ACTIVE') FOR [status]
+GO
+ALTER TABLE [dbo].[UserAccount] ADD  CONSTRAINT [DF_UserAccount_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[UserAccount] ADD  CONSTRAINT [DF_UserAccount_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[UserDevice] ADD  CONSTRAINT [DF_UserDevice_Id]  DEFAULT (newsequentialid()) FOR [device_id]
+GO
+ALTER TABLE [dbo].[UserDevice] ADD  CONSTRAINT [DF_UserDevice_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Zone] ADD  DEFAULT (newsequentialid()) FOR [zone_id]
+GO
+ALTER TABLE [dbo].[Zone] ADD  CONSTRAINT [DF_Zone_Status]  DEFAULT ('ACTIVE') FOR [status]
+GO
+ALTER TABLE [dbo].[Zone] ADD  CONSTRAINT [DF_Zone_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[Zone] ADD  CONSTRAINT [DF_Zone_UpdatedAt]  DEFAULT (sysutcdatetime()) FOR [updated_at]
+GO
+ALTER TABLE [dbo].[Zone] ADD  CONSTRAINT [DF_Zone_MinStaff]  DEFAULT ((0)) FOR [min_staff]
+GO
+ALTER TABLE [dbo].[ZoneAdjacency] ADD  CONSTRAINT [DF_ZoneAdjacency_Id]  DEFAULT (newsequentialid()) FOR [zone_adjacency_id]
+GO
+ALTER TABLE [dbo].[ZoneAdjacency] ADD  CONSTRAINT [DF_ZoneAdjacency_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[ZoneMetric] ADD  CONSTRAINT [DF_ZoneMetric_Id]  DEFAULT (newsequentialid()) FOR [metric_id]
+GO
+ALTER TABLE [dbo].[ZoneMetric] ADD  CONSTRAINT [DF_ZoneMetric_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+GO
+ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [FK_AuditLog_User] FOREIGN KEY([user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[AuditLog] CHECK CONSTRAINT [FK_AuditLog_User]
+GO
+ALTER TABLE [dbo].[Camera]  WITH CHECK ADD  CONSTRAINT [FK_Camera_Floor] FOREIGN KEY([floor_id])
+REFERENCES [dbo].[Floor] ([floor_id])
+GO
+ALTER TABLE [dbo].[Camera] CHECK CONSTRAINT [FK_Camera_Floor]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping]  WITH CHECK ADD  CONSTRAINT [FK_CameraCheckoutMapping_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] CHECK CONSTRAINT [FK_CameraCheckoutMapping_Camera]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping]  WITH CHECK ADD  CONSTRAINT [FK_CameraCheckoutMapping_Counter] FOREIGN KEY([checkout_counter_id])
+REFERENCES [dbo].[CheckoutCounter] ([checkout_counter_id])
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] CHECK CONSTRAINT [FK_CameraCheckoutMapping_Counter]
+GO
+ALTER TABLE [dbo].[CameraConnection]  WITH CHECK ADD  CONSTRAINT [FK_CameraConnection_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[CameraConnection] CHECK CONSTRAINT [FK_CameraConnection_Camera]
+GO
+ALTER TABLE [dbo].[CameraHealthEvent]  WITH CHECK ADD  CONSTRAINT [FK_CameraHealthEvent_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[CameraHealthEvent] CHECK CONSTRAINT [FK_CameraHealthEvent_Camera]
+GO
+ALTER TABLE [dbo].[CameraHealthEvent]  WITH CHECK ADD  CONSTRAINT [FK_CameraHealthEvent_Investigator] FOREIGN KEY([investigated_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[CameraHealthEvent] CHECK CONSTRAINT [FK_CameraHealthEvent_Investigator]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping]  WITH CHECK ADD  CONSTRAINT [FK_CameraZoneMapping_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] CHECK CONSTRAINT [FK_CameraZoneMapping_Camera]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping]  WITH CHECK ADD  CONSTRAINT [FK_CameraZoneMapping_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] CHECK CONSTRAINT [FK_CameraZoneMapping_Zone]
+GO
+ALTER TABLE [dbo].[CheckoutCounter]  WITH CHECK ADD  CONSTRAINT [FK_CheckoutCounter_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[CheckoutCounter] CHECK CONSTRAINT [FK_CheckoutCounter_Zone]
+GO
+ALTER TABLE [dbo].[Floor]  WITH CHECK ADD  CONSTRAINT [FK_Floor_Supermarket] FOREIGN KEY([supermarket_id])
+REFERENCES [dbo].[Supermarket] ([supermarket_id])
+GO
+ALTER TABLE [dbo].[Floor] CHECK CONSTRAINT [FK_Floor_Supermarket]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_MonitoringRule] FOREIGN KEY([monitoring_rule_id])
+REFERENCES [dbo].[MonitoringRule] ([rule_id])
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_MonitoringRule]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_Reporter] FOREIGN KEY([reported_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_Reporter]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_SLAPolicy] FOREIGN KEY([sla_policy_id])
+REFERENCES [dbo].[SLAPolicy] ([policy_id])
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_SLAPolicy]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_StaffReport] FOREIGN KEY([staff_report_id])
+REFERENCES [dbo].[StaffReport] ([report_id])
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_StaffReport]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_Type] FOREIGN KEY([incident_type_id])
+REFERENCES [dbo].[IncidentType] ([incident_type_id])
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_Type]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_Zone]
+GO
+ALTER TABLE [dbo].[IncidentMedia]  WITH CHECK ADD  CONSTRAINT [FK_IncidentMedia_Incident] FOREIGN KEY([incident_id])
+REFERENCES [dbo].[Incident] ([incident_id])
+GO
+ALTER TABLE [dbo].[IncidentMedia] CHECK CONSTRAINT [FK_IncidentMedia_Incident]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringConfiguration_CreatedBy] FOREIGN KEY([created_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] CHECK CONSTRAINT [FK_MonitoringConfiguration_CreatedBy]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringConfiguration_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] CHECK CONSTRAINT [FK_MonitoringConfiguration_Zone]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_Configuration] FOREIGN KEY([config_id])
+REFERENCES [dbo].[MonitoringConfiguration] ([config_id])
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [FK_MonitoringRule_Configuration]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_IncidentType] FOREIGN KEY([incident_type_id])
+REFERENCES [dbo].[IncidentType] ([incident_type_id])
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [FK_MonitoringRule_IncidentType]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_OperationalEventType] FOREIGN KEY([event_type_id])
+REFERENCES [dbo].[OperationalEventType] ([event_type_id])
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [FK_MonitoringRule_OperationalEventType]
+GO
+ALTER TABLE [dbo].[Notification]  WITH CHECK ADD  CONSTRAINT [FK_Notification_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[Notification] CHECK CONSTRAINT [FK_Notification_Camera]
+GO
+ALTER TABLE [dbo].[Notification]  WITH CHECK ADD  CONSTRAINT [FK_Notification_Event] FOREIGN KEY([event_id])
+REFERENCES [dbo].[OperationalEvent] ([event_id])
+GO
+ALTER TABLE [dbo].[Notification] CHECK CONSTRAINT [FK_Notification_Event]
+GO
+ALTER TABLE [dbo].[Notification]  WITH CHECK ADD  CONSTRAINT [FK_Notification_Incident] FOREIGN KEY([incident_id])
+REFERENCES [dbo].[Incident] ([incident_id])
+GO
+ALTER TABLE [dbo].[Notification] CHECK CONSTRAINT [FK_Notification_Incident]
+GO
+ALTER TABLE [dbo].[Notification]  WITH CHECK ADD  CONSTRAINT [FK_Notification_Task] FOREIGN KEY([task_id])
+REFERENCES [dbo].[Task] ([task_id])
+GO
+ALTER TABLE [dbo].[Notification] CHECK CONSTRAINT [FK_Notification_Task]
+GO
+ALTER TABLE [dbo].[NotificationRecipient]  WITH CHECK ADD  CONSTRAINT [FK_NotificationRecipient_Notification] FOREIGN KEY([notification_id])
+REFERENCES [dbo].[Notification] ([notification_id])
+GO
+ALTER TABLE [dbo].[NotificationRecipient] CHECK CONSTRAINT [FK_NotificationRecipient_Notification]
+GO
+ALTER TABLE [dbo].[NotificationRecipient]  WITH CHECK ADD  CONSTRAINT [FK_NotificationRecipient_User] FOREIGN KEY([user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[NotificationRecipient] CHECK CONSTRAINT [FK_NotificationRecipient_User]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [FK_OperationalEvent_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [FK_OperationalEvent_Camera]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [FK_OperationalEvent_OperationalEventType] FOREIGN KEY([event_type_id])
+REFERENCES [dbo].[OperationalEventType] ([event_type_id])
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [FK_OperationalEvent_OperationalEventType]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [FK_OperationalEvent_Rule] FOREIGN KEY([rule_id])
+REFERENCES [dbo].[MonitoringRule] ([rule_id])
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [FK_OperationalEvent_Rule]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [FK_OperationalEvent_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [FK_OperationalEvent_Zone]
+GO
+ALTER TABLE [dbo].[Recommendation]  WITH CHECK ADD  CONSTRAINT [FK_Recommendation_Event] FOREIGN KEY([event_id])
+REFERENCES [dbo].[OperationalEvent] ([event_id])
+GO
+ALTER TABLE [dbo].[Recommendation] CHECK CONSTRAINT [FK_Recommendation_Event]
+GO
+ALTER TABLE [dbo].[Recommendation]  WITH CHECK ADD  CONSTRAINT [FK_Recommendation_Reviewer] FOREIGN KEY([reviewed_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[Recommendation] CHECK CONSTRAINT [FK_Recommendation_Reviewer]
+GO
+ALTER TABLE [dbo].[Recommendation]  WITH CHECK ADD  CONSTRAINT [FK_Recommendation_Supermarket] FOREIGN KEY([supermarket_id])
+REFERENCES [dbo].[Supermarket] ([supermarket_id])
+GO
+ALTER TABLE [dbo].[Recommendation] CHECK CONSTRAINT [FK_Recommendation_Supermarket]
+GO
+ALTER TABLE [dbo].[Recommendation]  WITH CHECK ADD  CONSTRAINT [FK_Recommendation_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[Recommendation] CHECK CONSTRAINT [FK_Recommendation_Zone]
+GO
+ALTER TABLE [dbo].[Shift]  WITH CHECK ADD  CONSTRAINT [FK_Shift_Supermarket] FOREIGN KEY([supermarket_id])
+REFERENCES [dbo].[Supermarket] ([supermarket_id])
+GO
+ALTER TABLE [dbo].[Shift] CHECK CONSTRAINT [FK_Shift_Supermarket]
+GO
+ALTER TABLE [dbo].[ShiftAssignment]  WITH CHECK ADD  CONSTRAINT [FK_ShiftAssignment_Shift] FOREIGN KEY([shift_id])
+REFERENCES [dbo].[Shift] ([shift_id])
+GO
+ALTER TABLE [dbo].[ShiftAssignment] CHECK CONSTRAINT [FK_ShiftAssignment_Shift]
+GO
+ALTER TABLE [dbo].[ShiftAssignment]  WITH CHECK ADD  CONSTRAINT [FK_ShiftAssignment_User] FOREIGN KEY([user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[ShiftAssignment] CHECK CONSTRAINT [FK_ShiftAssignment_User]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [FK_ShiftSwapRequest_CancelledBy] FOREIGN KEY([cancelled_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [FK_ShiftSwapRequest_CancelledBy]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [FK_ShiftSwapRequest_Decider] FOREIGN KEY([decided_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [FK_ShiftSwapRequest_Decider]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [FK_ShiftSwapRequest_Requester] FOREIGN KEY([requested_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [FK_ShiftSwapRequest_Requester]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [FK_ShiftSwapRequest_RequesterAssignment] FOREIGN KEY([requester_shift_assignment_id])
+REFERENCES [dbo].[ShiftAssignment] ([shift_assignment_id])
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [FK_ShiftSwapRequest_RequesterAssignment]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [FK_ShiftSwapRequest_TargetAssignment] FOREIGN KEY([target_shift_assignment_id])
+REFERENCES [dbo].[ShiftAssignment] ([shift_assignment_id])
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [FK_ShiftSwapRequest_TargetAssignment]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [FK_ShiftSwapRequest_TargetUser] FOREIGN KEY([target_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [FK_ShiftSwapRequest_TargetUser]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicy_EventType] FOREIGN KEY([event_type_id])
+REFERENCES [dbo].[OperationalEventType] ([event_type_id])
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [FK_SLAPolicy_EventType]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicy_IncidentType] FOREIGN KEY([incident_type_id])
+REFERENCES [dbo].[IncidentType] ([incident_type_id])
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [FK_SLAPolicy_IncidentType]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicy_TaskType] FOREIGN KEY([task_type_id])
+REFERENCES [dbo].[TaskType] ([task_type_id])
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [FK_SLAPolicy_TaskType]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicyAction_Policy] FOREIGN KEY([policy_id])
+REFERENCES [dbo].[SLAPolicy] ([policy_id])
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [FK_SLAPolicyAction_Policy]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicyAction_TargetRole] FOREIGN KEY([target_role_id])
+REFERENCES [dbo].[Role] ([role_id])
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [FK_SLAPolicyAction_TargetRole]
+GO
+ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [FK_StaffReport_IncidentType] FOREIGN KEY([incident_type_id])
+REFERENCES [dbo].[IncidentType] ([incident_type_id])
+GO
+ALTER TABLE [dbo].[StaffReport] CHECK CONSTRAINT [FK_StaffReport_IncidentType]
+GO
+ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [FK_StaffReport_Reporter] FOREIGN KEY([reported_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[StaffReport] CHECK CONSTRAINT [FK_StaffReport_Reporter]
+GO
+ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [FK_StaffReport_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[StaffReport] CHECK CONSTRAINT [FK_StaffReport_Zone]
+GO
+ALTER TABLE [dbo].[StaffReportMedia]  WITH CHECK ADD  CONSTRAINT [FK_StaffReportMedia_Report] FOREIGN KEY([report_id])
+REFERENCES [dbo].[StaffReport] ([report_id])
+GO
+ALTER TABLE [dbo].[StaffReportMedia] CHECK CONSTRAINT [FK_StaffReportMedia_Report]
+GO
+ALTER TABLE [dbo].[StaffReportMedia]  WITH CHECK ADD  CONSTRAINT [FK_StaffReportMedia_Uploader] FOREIGN KEY([uploaded_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[StaffReportMedia] CHECK CONSTRAINT [FK_StaffReportMedia_Uploader]
+GO
+ALTER TABLE [dbo].[StaffUnavailability]  WITH CHECK ADD  CONSTRAINT [FK_StaffUnavailability_User] FOREIGN KEY([user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[StaffUnavailability] CHECK CONSTRAINT [FK_StaffUnavailability_User]
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment]  WITH CHECK ADD  CONSTRAINT [FK_StaffZoneAssignment_ShiftAssignment] FOREIGN KEY([shift_assignment_id])
+REFERENCES [dbo].[ShiftAssignment] ([shift_assignment_id])
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment] CHECK CONSTRAINT [FK_StaffZoneAssignment_ShiftAssignment]
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment]  WITH CHECK ADD  CONSTRAINT [FK_StaffZoneAssignment_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment] CHECK CONSTRAINT [FK_StaffZoneAssignment_Zone]
+GO
+ALTER TABLE [dbo].[SystemSetting]  WITH CHECK ADD  CONSTRAINT [FK_SystemSetting_UpdatedBy] FOREIGN KEY([updated_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[SystemSetting] CHECK CONSTRAINT [FK_SystemSetting_UpdatedBy]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_AssignedBy] FOREIGN KEY([assigned_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_AssignedBy]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_CurrentAssignee] FOREIGN KEY([current_assignee_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_CurrentAssignee]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_Event] FOREIGN KEY([event_id])
+REFERENCES [dbo].[OperationalEvent] ([event_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_Event]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_Incident] FOREIGN KEY([incident_id])
+REFERENCES [dbo].[Incident] ([incident_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_Incident]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_SLAPolicy] FOREIGN KEY([sla_policy_id])
+REFERENCES [dbo].[SLAPolicy] ([policy_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_SLAPolicy]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_StaffReport] FOREIGN KEY([staff_report_id])
+REFERENCES [dbo].[StaffReport] ([report_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_StaffReport]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_TaskType] FOREIGN KEY([task_type_id])
+REFERENCES [dbo].[TaskType] ([task_type_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_TaskType]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_VerifiedBy] FOREIGN KEY([verified_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_VerifiedBy]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [FK_Task_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [FK_Task_Zone]
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory]  WITH CHECK ADD  CONSTRAINT [FK_TaskAssignmentHistory_AssignedBy] FOREIGN KEY([assigned_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory] CHECK CONSTRAINT [FK_TaskAssignmentHistory_AssignedBy]
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory]  WITH CHECK ADD  CONSTRAINT [FK_TaskAssignmentHistory_Staff] FOREIGN KEY([staff_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory] CHECK CONSTRAINT [FK_TaskAssignmentHistory_Staff]
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory]  WITH CHECK ADD  CONSTRAINT [FK_TaskAssignmentHistory_Task] FOREIGN KEY([task_id])
+REFERENCES [dbo].[Task] ([task_id])
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory] CHECK CONSTRAINT [FK_TaskAssignmentHistory_Task]
+GO
+ALTER TABLE [dbo].[TaskEvidence]  WITH CHECK ADD  CONSTRAINT [FK_TaskEvidence_Submitter] FOREIGN KEY([submitted_by_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[TaskEvidence] CHECK CONSTRAINT [FK_TaskEvidence_Submitter]
+GO
+ALTER TABLE [dbo].[TaskEvidence]  WITH CHECK ADD  CONSTRAINT [FK_TaskEvidence_Task] FOREIGN KEY([task_id])
+REFERENCES [dbo].[Task] ([task_id])
+GO
+ALTER TABLE [dbo].[TaskEvidence] CHECK CONSTRAINT [FK_TaskEvidence_Task]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [FK_TaskOffer_StaffUser] FOREIGN KEY([staff_user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [FK_TaskOffer_StaffUser]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [FK_TaskOffer_Task] FOREIGN KEY([task_id])
+REFERENCES [dbo].[Task] ([task_id])
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [FK_TaskOffer_Task]
+GO
+ALTER TABLE [dbo].[TaskType]  WITH CHECK ADD  CONSTRAINT [FK_TaskType_RequiredSpecialty] FOREIGN KEY([required_specialty_id])
+REFERENCES [dbo].[StaffSpecialty] ([specialty_id])
+GO
+ALTER TABLE [dbo].[TaskType] CHECK CONSTRAINT [FK_TaskType_RequiredSpecialty]
+GO
+ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [FK_UserAccount_Role] FOREIGN KEY([role_id])
+REFERENCES [dbo].[Role] ([role_id])
+GO
+ALTER TABLE [dbo].[UserAccount] CHECK CONSTRAINT [FK_UserAccount_Role]
+GO
+ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [FK_UserAccount_Specialty] FOREIGN KEY([specialty_id])
+REFERENCES [dbo].[StaffSpecialty] ([specialty_id])
+GO
+ALTER TABLE [dbo].[UserAccount] CHECK CONSTRAINT [FK_UserAccount_Specialty]
+GO
+ALTER TABLE [dbo].[UserDevice]  WITH CHECK ADD  CONSTRAINT [FK_UserDevice_User] FOREIGN KEY([user_id])
+REFERENCES [dbo].[UserAccount] ([user_id])
+GO
+ALTER TABLE [dbo].[UserDevice] CHECK CONSTRAINT [FK_UserDevice_User]
+GO
+ALTER TABLE [dbo].[Zone]  WITH CHECK ADD  CONSTRAINT [FK_Zone_Floor] FOREIGN KEY([floor_id])
+REFERENCES [dbo].[Floor] ([floor_id])
+GO
+ALTER TABLE [dbo].[Zone] CHECK CONSTRAINT [FK_Zone_Floor]
+GO
+ALTER TABLE [dbo].[ZoneAdjacency]  WITH CHECK ADD  CONSTRAINT [FK_ZoneAdjacency_AdjacentZone] FOREIGN KEY([adjacent_zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [FK_ZoneAdjacency_AdjacentZone]
+GO
+ALTER TABLE [dbo].[ZoneAdjacency]  WITH CHECK ADD  CONSTRAINT [FK_ZoneAdjacency_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [FK_ZoneAdjacency_Zone]
+GO
+ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [FK_ZoneMetric_Camera] FOREIGN KEY([camera_id])
+REFERENCES [dbo].[Camera] ([camera_id])
+GO
+ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [FK_ZoneMetric_Camera]
+GO
+ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [FK_ZoneMetric_Zone] FOREIGN KEY([zone_id])
+REFERENCES [dbo].[Zone] ([zone_id])
+GO
+ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [FK_ZoneMetric_Zone]
+GO
+ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [CK_AuditLog_NewJson] CHECK  (([new_values_json] IS NULL OR isjson([new_values_json])=(1)))
+GO
+ALTER TABLE [dbo].[AuditLog] CHECK CONSTRAINT [CK_AuditLog_NewJson]
+GO
+ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [CK_AuditLog_OldJson] CHECK  (([old_values_json] IS NULL OR isjson([old_values_json])=(1)))
+GO
+ALTER TABLE [dbo].[AuditLog] CHECK CONSTRAINT [CK_AuditLog_OldJson]
+GO
+ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [CK_AuditLog_ResultStatus] CHECK  (([result_status] IS NULL OR len(ltrim(rtrim([result_status])))>(0)))
+GO
+ALTER TABLE [dbo].[AuditLog] CHECK CONSTRAINT [CK_AuditLog_ResultStatus]
+GO
+ALTER TABLE [dbo].[Camera]  WITH CHECK ADD  CONSTRAINT [CK_Camera_HealthStatus] CHECK  (([health_status]='ERROR' OR [health_status]='OFFLINE' OR [health_status]='ONLINE' OR [health_status]='UNKNOWN'))
+GO
+ALTER TABLE [dbo].[Camera] CHECK CONSTRAINT [CK_Camera_HealthStatus]
+GO
+ALTER TABLE [dbo].[Camera]  WITH CHECK ADD  CONSTRAINT [CK_Camera_MapX] CHECK  (([map_x] IS NULL OR [map_x]>=(0) AND [map_x]<=(1)))
+GO
+ALTER TABLE [dbo].[Camera] CHECK CONSTRAINT [CK_Camera_MapX]
+GO
+ALTER TABLE [dbo].[Camera]  WITH CHECK ADD  CONSTRAINT [CK_Camera_MapY] CHECK  (([map_y] IS NULL OR [map_y]>=(0) AND [map_y]<=(1)))
+GO
+ALTER TABLE [dbo].[Camera] CHECK CONSTRAINT [CK_Camera_MapY]
+GO
+ALTER TABLE [dbo].[Camera]  WITH CHECK ADD  CONSTRAINT [CK_Camera_Rotation] CHECK  (([map_rotation_deg] IS NULL OR [map_rotation_deg]>=(0) AND [map_rotation_deg]<(360)))
+GO
+ALTER TABLE [dbo].[Camera] CHECK CONSTRAINT [CK_Camera_Rotation]
+GO
+ALTER TABLE [dbo].[Camera]  WITH CHECK ADD  CONSTRAINT [CK_Camera_Status] CHECK  (([status]='DISABLED' OR [status]='INACTIVE' OR [status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[Camera] CHECK CONSTRAINT [CK_Camera_Status]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping]  WITH CHECK ADD  CONSTRAINT [CK_CameraCheckoutMapping_LaneROI_JSON] CHECK  ((isjson([lane_roi])=(1) AND len(replace(replace(replace(replace([lane_roi],N' ',N''),nchar((9)),N''),nchar((10)),N''),nchar((13)),N''))>(2)))
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] CHECK CONSTRAINT [CK_CameraCheckoutMapping_LaneROI_JSON]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping]  WITH CHECK ADD  CONSTRAINT [CK_CameraCheckoutMapping_ServiceROI_JSON] CHECK  (([service_roi] IS NULL OR isjson([service_roi])=(1) AND len(ltrim(rtrim([service_roi])))>(2)))
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] CHECK CONSTRAINT [CK_CameraCheckoutMapping_ServiceROI_JSON]
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping]  WITH CHECK ADD  CONSTRAINT [CK_CameraCheckoutMapping_StaffROI_JSON] CHECK  ((isjson([staff_roi])=(1) AND len(replace(replace(replace(replace([staff_roi],N' ',N''),nchar((9)),N''),nchar((10)),N''),nchar((13)),N''))>(2)))
+GO
+ALTER TABLE [dbo].[CameraCheckoutMapping] CHECK CONSTRAINT [CK_CameraCheckoutMapping_StaffROI_JSON]
+GO
+ALTER TABLE [dbo].[CameraConnection]  WITH CHECK ADD  CONSTRAINT [CK_CameraConnection_Protocol] CHECK  (([protocol]='FILE' OR [protocol]='WEBRTC' OR [protocol]='HLS' OR [protocol]='HTTP' OR [protocol]='RTSP'))
+GO
+ALTER TABLE [dbo].[CameraConnection] CHECK CONSTRAINT [CK_CameraConnection_Protocol]
+GO
+ALTER TABLE [dbo].[CameraConnection]  WITH CHECK ADD  CONSTRAINT [CK_CameraConnection_SourceType] CHECK  (([source_type]='DEMO' OR [source_type]='RECORDED' OR [source_type]='LIVE'))
+GO
+ALTER TABLE [dbo].[CameraConnection] CHECK CONSTRAINT [CK_CameraConnection_SourceType]
+GO
+ALTER TABLE [dbo].[CameraConnection]  WITH CHECK ADD  CONSTRAINT [CK_CameraConnection_TestResult] CHECK  (([last_test_result] IS NULL OR ([last_test_result]='FAILED' OR [last_test_result]='SUCCESS')))
+GO
+ALTER TABLE [dbo].[CameraConnection] CHECK CONSTRAINT [CK_CameraConnection_TestResult]
+GO
+ALTER TABLE [dbo].[CameraHealthEvent]  WITH CHECK ADD  CONSTRAINT [CK_CameraHealthEvent_Status] CHECK  (([status]='RESOLVED' OR [status]='INVESTIGATING' OR [status]='OPEN'))
+GO
+ALTER TABLE [dbo].[CameraHealthEvent] CHECK CONSTRAINT [CK_CameraHealthEvent_Status]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping]  WITH CHECK ADD  CONSTRAINT [CK_CameraZoneMapping_ROI_JSON] CHECK  ((isjson([roi_polygon])=(1)))
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] CHECK CONSTRAINT [CK_CameraZoneMapping_ROI_JSON]
+GO
+ALTER TABLE [dbo].[CameraZoneMapping]  WITH CHECK ADD  CONSTRAINT [CK_CameraZoneMapping_Status] CHECK  (([status]='INACTIVE' OR [status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[CameraZoneMapping] CHECK CONSTRAINT [CK_CameraZoneMapping_Status]
+GO
+ALTER TABLE [dbo].[Floor]  WITH CHECK ADD  CONSTRAINT [CK_Floor_MapSize] CHECK  (([map_width] IS NULL AND [map_height] IS NULL OR [map_width]>(0) AND [map_height]>(0)))
+GO
+ALTER TABLE [dbo].[Floor] CHECK CONSTRAINT [CK_Floor_MapSize]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Closure] CHECK  ((([status]=N'CANCELLED' OR [status]=N'DISMISSED' OR [status]=N'CLOSED') AND [closed_at] IS NOT NULL OR NOT ([status]=N'CANCELLED' OR [status]=N'DISMISSED' OR [status]=N'CLOSED') AND [closed_at] IS NULL))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Closure]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_MitigatedAt] CHECK  (([mitigated_at] IS NULL OR [mitigated_at]>=[created_at]))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_MitigatedAt]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Reason] CHECK  ((NOT ([status]=N'CANCELLED' OR [status]=N'DISMISSED') OR [status_reason] IS NOT NULL AND len(ltrim(rtrim([status_reason])))>(0)))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Reason]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_SlaSnapshotJson] CHECK  (([sla_snapshot_json] IS NULL OR isjson([sla_snapshot_json])=(1)))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_SlaSnapshotJson]
+GO
+ALTER TABLE [dbo].[Incident] WITH CHECK ADD CONSTRAINT [CK_Incident_Source] CHECK (([source_type]=N'STAFF_REPORT' AND [staff_report_id] IS NOT NULL AND [monitoring_rule_id] IS NULL))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Source]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Status] CHECK  (([status]=N'CANCELLED' OR [status]=N'DISMISSED' OR [status]=N'CLOSED' OR [status]=N'PENDING_VERIFICATION' OR [status]=N'IN_HANDLING' OR [status]=N'DISPATCHED' OR [status]=N'DETECTED'))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Status]
+GO
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Title] CHECK  ((len(ltrim(rtrim([title])))>(0)))
+GO
+ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Title]
+GO
+ALTER TABLE [dbo].[IncidentType]  WITH CHECK ADD  CONSTRAINT [CK_IncidentType_Status] CHECK  (([status]=N'INACTIVE' OR [status]=N'ACTIVE'))
+GO
+ALTER TABLE [dbo].[IncidentType] CHECK CONSTRAINT [CK_IncidentType_Status]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringConfiguration_Confidence] CHECK  (([confidence_threshold]>=(0) AND [confidence_threshold]<=(1)))
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] CHECK CONSTRAINT [CK_MonitoringConfiguration_Confidence]
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringConfiguration_Status] CHECK  (([status]='INACTIVE' OR [status]='ACTIVE' OR [status]='DRAFT'))
+GO
+ALTER TABLE [dbo].[MonitoringConfiguration] CHECK CONSTRAINT [CK_MonitoringConfiguration_Status]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_ClearDuration] CHECK  (([clear_duration_sec]>(0)))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_ClearDuration]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Cooldown] CHECK  (([cooldown_sec]>=(0)))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Cooldown]
+GO
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL AND [incident_type_id] IS NULL))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome]
+GO
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_OutcomeType] CHECK (([outcome_type]=N'OPERATIONAL_EVENT'))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_OutcomeType]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_ParametersJson] CHECK  (([parameters_json] IS NULL OR isjson([parameters_json])=(1)))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_ParametersJson]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Sustain] CHECK  (([sustain_sec]>=(0)))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Sustain]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Thresholds] CHECK  (([warning_threshold]>=(0) AND [critical_threshold]>[warning_threshold]))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Thresholds]
+GO
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Unit] CHECK  ((len(ltrim(rtrim([threshold_unit])))>(0)))
+GO
+ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Unit]
+GO
+ALTER TABLE [dbo].[NotificationRecipient]  WITH CHECK ADD  CONSTRAINT [CK_NotificationRecipient_AttemptCount] CHECK  (([attempt_count]>=(0)))
+GO
+ALTER TABLE [dbo].[NotificationRecipient] CHECK CONSTRAINT [CK_NotificationRecipient_AttemptCount]
+GO
+ALTER TABLE [dbo].[NotificationRecipient]  WITH CHECK ADD  CONSTRAINT [CK_NotificationRecipient_AttemptState] CHECK  (([attempt_count]=(0) AND [last_attempt_at] IS NULL OR [attempt_count]>(0) AND [last_attempt_at] IS NOT NULL))
+GO
+ALTER TABLE [dbo].[NotificationRecipient] CHECK CONSTRAINT [CK_NotificationRecipient_AttemptState]
+GO
+ALTER TABLE [dbo].[NotificationRecipient]  WITH CHECK ADD  CONSTRAINT [CK_NotificationRecipient_Times] CHECK  (([read_at] IS NULL OR [delivered_at] IS NULL OR [read_at]>=[delivered_at]))
+GO
+ALTER TABLE [dbo].[NotificationRecipient] CHECK CONSTRAINT [CK_NotificationRecipient_Times]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEvent_Json] CHECK  (([metadata_json] IS NULL OR isjson([metadata_json])=(1)))
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [CK_OperationalEvent_Json]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEvent_Metric] CHECK  (([metric_value]>=(0)))
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [CK_OperationalEvent_Metric]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEvent_Priority] CHECK  (([priority]=N'CRITICAL' OR [priority]=N'WARNING' OR [priority]=N'INFO'))
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [CK_OperationalEvent_Priority]
+GO
+ALTER TABLE [dbo].[OperationalEvent]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEvent_Status_V4] CHECK  ((len(ltrim(rtrim([status])))>(0)))
+GO
+ALTER TABLE [dbo].[OperationalEvent] CHECK CONSTRAINT [CK_OperationalEvent_Status_V4]
+GO
+ALTER TABLE [dbo].[OperationalEventType]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEventType_Code] CHECK  ((len(ltrim(rtrim([code])))>(0)))
+GO
+ALTER TABLE [dbo].[OperationalEventType] CHECK CONSTRAINT [CK_OperationalEventType_Code]
+GO
+ALTER TABLE [dbo].[OperationalEventType]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEventType_Measurement] CHECK  ((len(ltrim(rtrim([measurement_type])))>(0)))
+GO
+ALTER TABLE [dbo].[OperationalEventType] CHECK CONSTRAINT [CK_OperationalEventType_Measurement]
+GO
+ALTER TABLE [dbo].[OperationalEventType]  WITH CHECK ADD  CONSTRAINT [CK_OperationalEventType_Status] CHECK  (([status]=N'INACTIVE' OR [status]=N'ACTIVE'))
+GO
+ALTER TABLE [dbo].[OperationalEventType] CHECK CONSTRAINT [CK_OperationalEventType_Status]
+GO
+ALTER TABLE [dbo].[Recommendation]  WITH CHECK ADD  CONSTRAINT [CK_Recommendation_Expiry] CHECK  (([expires_at] IS NULL OR [expires_at]>=[generated_at]))
+GO
+ALTER TABLE [dbo].[Recommendation] CHECK CONSTRAINT [CK_Recommendation_Expiry]
+GO
+ALTER TABLE [dbo].[Recommendation]  WITH CHECK ADD  CONSTRAINT [CK_Recommendation_SupportingJson] CHECK  (([supporting_data_json] IS NULL OR isjson([supporting_data_json])=(1)))
+GO
+ALTER TABLE [dbo].[Recommendation] CHECK CONSTRAINT [CK_Recommendation_SupportingJson]
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent]  WITH CHECK ADD  CONSTRAINT [CK_ServiceHealthEvent_ServiceName] CHECK  ((len(ltrim(rtrim([service_name])))>(0)))
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent] CHECK CONSTRAINT [CK_ServiceHealthEvent_ServiceName]
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent]  WITH CHECK ADD  CONSTRAINT [CK_ServiceHealthEvent_Status] CHECK  ((len(ltrim(rtrim([status])))>(0)))
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent] CHECK CONSTRAINT [CK_ServiceHealthEvent_Status]
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent]  WITH CHECK ADD  CONSTRAINT [CK_ServiceHealthEvent_Times] CHECK  (([resolved_at] IS NULL OR [resolved_at]>=[detected_at]))
+GO
+ALTER TABLE [dbo].[ServiceHealthEvent] CHECK CONSTRAINT [CK_ServiceHealthEvent_Times]
+GO
+ALTER TABLE [dbo].[Shift]  WITH CHECK ADD  CONSTRAINT [CK_Shift_Status] CHECK  ((len(ltrim(rtrim([status])))>(0)))
+GO
+ALTER TABLE [dbo].[Shift] CHECK CONSTRAINT [CK_Shift_Status]
+GO
+ALTER TABLE [dbo].[Shift]  WITH CHECK ADD  CONSTRAINT [CK_Shift_Time] CHECK  (([start_time]<>[end_time]))
+GO
+ALTER TABLE [dbo].[Shift] CHECK CONSTRAINT [CK_Shift_Time]
+GO
+ALTER TABLE [dbo].[Shift]  WITH CHECK ADD  CONSTRAINT [CK_Shift_WeekStart_Monday] CHECK  ((datediff(day,CONVERT([date],'19000101'),[week_start])%(7)=(0)))
+GO
+ALTER TABLE [dbo].[Shift] CHECK CONSTRAINT [CK_Shift_WeekStart_Monday]
+GO
+ALTER TABLE [dbo].[ShiftAssignment]  WITH CHECK ADD  CONSTRAINT [CK_ShiftAssignment_CheckTimes] CHECK  (([check_out_at] IS NULL OR [check_in_at] IS NOT NULL AND [check_out_at]>=[check_in_at]))
+GO
+ALTER TABLE [dbo].[ShiftAssignment] CHECK CONSTRAINT [CK_ShiftAssignment_CheckTimes]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [CK_ShiftSwapRequest_Cancellation] CHECK  (([cancelled_at] IS NULL AND [cancelled_by_user_id] IS NULL AND [cancellation_reason] IS NULL OR [cancelled_at] IS NOT NULL AND [cancelled_by_user_id] IS NOT NULL AND [cancelled_at]>=[created_at]))
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [CK_ShiftSwapRequest_Cancellation]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [CK_ShiftSwapRequest_Expiry] CHECK  (([expires_at] IS NULL OR [expires_at]>=[created_at]))
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [CK_ShiftSwapRequest_Expiry]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [CK_ShiftSwapRequest_Status] CHECK  ((len(ltrim(rtrim([status])))>(0)))
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [CK_ShiftSwapRequest_Status]
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest]  WITH CHECK ADD  CONSTRAINT [CK_ShiftSwapRequest_Type] CHECK  ((len(ltrim(rtrim([request_type])))>(0)))
+GO
+ALTER TABLE [dbo].[ShiftSwapRequest] CHECK CONSTRAINT [CK_ShiftSwapRequest_Type]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicy_Domain] CHECK  (([problem_domain]=N'STANDALONE_TASK' OR [problem_domain]=N'OPERATIONAL_EVENT' OR [problem_domain]=N'INCIDENT'))
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [CK_SLAPolicy_Domain]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicy_Priority] CHECK  (([priority_code]=N'CRITICAL' OR [priority_code]=N'HIGH' OR [priority_code]=N'MEDIUM' OR [priority_code]=N'LOW'))
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [CK_SLAPolicy_Priority]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicy_Scope] CHECK  (([problem_domain]=N'INCIDENT' AND [event_type_id] IS NULL AND [task_type_id] IS NULL OR [problem_domain]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL AND [incident_type_id] IS NULL AND [task_type_id] IS NULL OR [problem_domain]=N'STANDALONE_TASK' AND [task_type_id] IS NOT NULL AND [event_type_id] IS NULL AND [incident_type_id] IS NULL))
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [CK_SLAPolicy_Scope]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicy_Targets] CHECK  (([response_target_sec]>(0) AND [resolution_target_sec]>(0) AND [offer_timeout_sec]>(0)))
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [CK_SLAPolicy_Targets]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicy_Version] CHECK  (([version]>(0)))
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [CK_SLAPolicy_Version]
+GO
+ALTER TABLE [dbo].[SLAPolicy]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicy_WarningPercent] CHECK  (([warning_percent]>(0) AND [warning_percent]<(100)))
+GO
+ALTER TABLE [dbo].[SLAPolicy] CHECK CONSTRAINT [CK_SLAPolicy_WarningPercent]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicyAction_ActionType] CHECK  ((len(ltrim(rtrim([action_type])))>(0)))
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [CK_SLAPolicyAction_ActionType]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicyAction_ConditionJson] CHECK  (([condition_json] IS NULL OR isjson([condition_json])=(1)))
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [CK_SLAPolicyAction_ConditionJson]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicyAction_ExecutionMode] CHECK  ((len(ltrim(rtrim([execution_mode])))>(0)))
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [CK_SLAPolicyAction_ExecutionMode]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [CK_SLAPolicyAction_ParametersJson] CHECK  (([action_parameters_json] IS NULL OR isjson([action_parameters_json])=(1)))
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [CK_SLAPolicyAction_ParametersJson]
+GO
+ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [CK_StaffReport_ExtractedJson] CHECK  (([ai_extracted_json] IS NULL OR isjson([ai_extracted_json])=(1)))
+GO
+ALTER TABLE [dbo].[StaffReport] CHECK CONSTRAINT [CK_StaffReport_ExtractedJson]
+GO
+ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [CK_StaffReport_OriginalJson] CHECK  (([original_input_json] IS NULL OR isjson([original_input_json])=(1)))
+GO
+ALTER TABLE [dbo].[StaffReport] CHECK CONSTRAINT [CK_StaffReport_OriginalJson]
+GO
+ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [CK_StaffReport_ReportCategory] CHECK  (([report_category] IS NULL OR ([report_category]=N'POTENTIAL_INCIDENT' OR [report_category]=N'ROUTINE_REQUEST')))
+GO
+ALTER TABLE [dbo].[StaffReport] CHECK CONSTRAINT [CK_StaffReport_ReportCategory]
+GO
+ALTER TABLE [dbo].[StaffReportMedia]  WITH CHECK ADD  CONSTRAINT [CK_StaffReportMedia_ContentType] CHECK  ((len(ltrim(rtrim([content_type])))>(0)))
+GO
+ALTER TABLE [dbo].[StaffReportMedia] CHECK CONSTRAINT [CK_StaffReportMedia_ContentType]
+GO
+ALTER TABLE [dbo].[StaffReportMedia]  WITH CHECK ADD  CONSTRAINT [CK_StaffReportMedia_Size] CHECK  (([size_bytes]>=(0)))
+GO
+ALTER TABLE [dbo].[StaffReportMedia] CHECK CONSTRAINT [CK_StaffReportMedia_Size]
+GO
+ALTER TABLE [dbo].[StaffReportMedia]  WITH CHECK ADD  CONSTRAINT [CK_StaffReportMedia_StorageKey] CHECK  ((len(ltrim(rtrim([storage_key])))>(0)))
+GO
+ALTER TABLE [dbo].[StaffReportMedia] CHECK CONSTRAINT [CK_StaffReportMedia_StorageKey]
+GO
+ALTER TABLE [dbo].[StaffReportMedia]  WITH CHECK ADD  CONSTRAINT [CK_StaffReportMedia_Type] CHECK  ((len(ltrim(rtrim([media_type])))>(0)))
+GO
+ALTER TABLE [dbo].[StaffReportMedia] CHECK CONSTRAINT [CK_StaffReportMedia_Type]
+GO
+ALTER TABLE [dbo].[StaffSpecialty]  WITH CHECK ADD  CONSTRAINT [CK_StaffSpecialty_Code] CHECK  ((len(ltrim(rtrim([code])))>(0)))
+GO
+ALTER TABLE [dbo].[StaffSpecialty] CHECK CONSTRAINT [CK_StaffSpecialty_Code]
+GO
+ALTER TABLE [dbo].[StaffSpecialty]  WITH CHECK ADD  CONSTRAINT [CK_StaffSpecialty_Name] CHECK  ((len(ltrim(rtrim([name])))>(0)))
+GO
+ALTER TABLE [dbo].[StaffSpecialty] CHECK CONSTRAINT [CK_StaffSpecialty_Name]
+GO
+ALTER TABLE [dbo].[StaffUnavailability]  WITH CHECK ADD  CONSTRAINT [CK_StaffUnavailability_Times] CHECK  (([end_at]>[start_at]))
+GO
+ALTER TABLE [dbo].[StaffUnavailability] CHECK CONSTRAINT [CK_StaffUnavailability_Times]
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment]  WITH CHECK ADD  CONSTRAINT [CK_StaffZoneAssignment_Times] CHECK  (([unassigned_at] IS NULL OR [unassigned_at]>=[assigned_at]))
+GO
+ALTER TABLE [dbo].[StaffZoneAssignment] CHECK CONSTRAINT [CK_StaffZoneAssignment_Times]
+GO
+ALTER TABLE [dbo].[Supermarket]  WITH CHECK ADD  CONSTRAINT [CK_Supermarket_Status] CHECK  (([status]='INACTIVE' OR [status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[Supermarket] CHECK CONSTRAINT [CK_Supermarket_Status]
+GO
+ALTER TABLE [dbo].[SystemSetting]  WITH CHECK ADD  CONSTRAINT [CK_SystemSetting_Key] CHECK  ((len(ltrim(rtrim([setting_key])))>(0)))
+GO
+ALTER TABLE [dbo].[SystemSetting] CHECK CONSTRAINT [CK_SystemSetting_Key]
+GO
+ALTER TABLE [dbo].[SystemSetting]  WITH CHECK ADD  CONSTRAINT [CK_SystemSetting_ValueType] CHECK  ((len(ltrim(rtrim([value_type])))>(0)))
+GO
+ALTER TABLE [dbo].[SystemSetting] CHECK CONSTRAINT [CK_SystemSetting_ValueType]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [CK_Task_Deadlines] CHECK  (([response_deadline_at] IS NULL OR [resolution_deadline_at] IS NULL OR [response_deadline_at]<=[resolution_deadline_at]))
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [CK_Task_Deadlines]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [CK_Task_ExclusiveOrigin] CHECK  (([origin_type]=N'OPERATIONAL_EVENT' AND [event_id] IS NOT NULL AND [incident_id] IS NULL AND [staff_report_id] IS NULL OR [origin_type]=N'INCIDENT' AND [incident_id] IS NOT NULL AND [event_id] IS NULL AND [staff_report_id] IS NULL OR [origin_type]=N'STAFF_REPORT' AND [staff_report_id] IS NOT NULL AND [event_id] IS NULL AND [incident_id] IS NULL OR [origin_type]=N'MANUAL' AND [event_id] IS NULL AND [incident_id] IS NULL AND [staff_report_id] IS NULL))
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [CK_Task_ExclusiveOrigin]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [CK_Task_PlannedStart] CHECK  (([planned_start_at] IS NULL OR [accepted_at] IS NOT NULL AND [planned_start_at]>=[accepted_at]))
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [CK_Task_PlannedStart]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [CK_Task_RejectionCount] CHECK  (([rejection_count]>=(0)))
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [CK_Task_RejectionCount]
+GO
+ALTER TABLE [dbo].[Task]  WITH CHECK ADD  CONSTRAINT [CK_Task_SlaSnapshotJson] CHECK  (([sla_snapshot_json] IS NULL OR isjson([sla_snapshot_json])=(1)))
+GO
+ALTER TABLE [dbo].[Task] CHECK CONSTRAINT [CK_Task_SlaSnapshotJson]
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory]  WITH CHECK ADD  CONSTRAINT [CK_TaskAssignmentHistory_Times] CHECK  ((([responded_at] IS NULL OR [responded_at]>=[assigned_at]) AND ([ended_at] IS NULL OR [ended_at]>=[assigned_at])))
+GO
+ALTER TABLE [dbo].[TaskAssignmentHistory] CHECK CONSTRAINT [CK_TaskAssignmentHistory_Times]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [CK_TaskOffer_Expiry] CHECK  (([expires_at]>[offered_at]))
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [CK_TaskOffer_Expiry]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [CK_TaskOffer_ResponseTime] CHECK  (([responded_at] IS NULL OR [responded_at]>=[offered_at]))
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [CK_TaskOffer_ResponseTime]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [CK_TaskOffer_Scope] CHECK  ((len(ltrim(rtrim([dispatch_scope])))>(0)))
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [CK_TaskOffer_Scope]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [CK_TaskOffer_Status] CHECK  (([status]=N'CANCELLED' OR [status]=N'EXPIRED' OR [status]=N'DECLINED' OR [status]=N'ACCEPTED' OR [status]=N'PENDING'))
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [CK_TaskOffer_Status]
+GO
+ALTER TABLE [dbo].[TaskOffer]  WITH CHECK ADD  CONSTRAINT [CK_TaskOffer_Wave] CHECK  (([wave_number]>(0)))
+GO
+ALTER TABLE [dbo].[TaskOffer] CHECK CONSTRAINT [CK_TaskOffer_Wave]
+GO
+ALTER TABLE [dbo].[TaskType]  WITH CHECK ADD  CONSTRAINT [CK_TaskType_Code] CHECK  ((len(ltrim(rtrim([code])))>(0)))
+GO
+ALTER TABLE [dbo].[TaskType] CHECK CONSTRAINT [CK_TaskType_Code]
+GO
+ALTER TABLE [dbo].[TaskType]  WITH CHECK ADD  CONSTRAINT [CK_TaskType_Name] CHECK  ((len(ltrim(rtrim([name])))>(0)))
+GO
+ALTER TABLE [dbo].[TaskType] CHECK CONSTRAINT [CK_TaskType_Name]
+GO
+ALTER TABLE [dbo].[TaskType]  WITH CHECK ADD  CONSTRAINT [CK_TaskType_SourceCategory] CHECK  ((len(ltrim(rtrim([source_category])))>(0)))
+GO
+ALTER TABLE [dbo].[TaskType] CHECK CONSTRAINT [CK_TaskType_SourceCategory]
+GO
+ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [CK_UserAccount_Status] CHECK  (([status]=N'DISABLED' OR [status]=N'ACTIVE'))
+GO
+ALTER TABLE [dbo].[UserAccount] CHECK CONSTRAINT [CK_UserAccount_Status]
+GO
+ALTER TABLE [dbo].[UserDevice]  WITH CHECK ADD  CONSTRAINT [CK_UserDevice_Platform] CHECK  ((len(ltrim(rtrim([platform])))>(0)))
+GO
+ALTER TABLE [dbo].[UserDevice] CHECK CONSTRAINT [CK_UserDevice_Platform]
+GO
+ALTER TABLE [dbo].[UserDevice]  WITH CHECK ADD  CONSTRAINT [CK_UserDevice_RevokedAt] CHECK  (([revoked_at] IS NULL OR [revoked_at]>=[created_at]))
+GO
+ALTER TABLE [dbo].[UserDevice] CHECK CONSTRAINT [CK_UserDevice_RevokedAt]
+GO
+ALTER TABLE [dbo].[UserDevice]  WITH CHECK ADD  CONSTRAINT [CK_UserDevice_SeenAt] CHECK  (([last_seen_at] IS NULL OR [last_seen_at]>=[created_at]))
+GO
+ALTER TABLE [dbo].[UserDevice] CHECK CONSTRAINT [CK_UserDevice_SeenAt]
+GO
+ALTER TABLE [dbo].[Zone]  WITH CHECK ADD  CONSTRAINT [CK_Zone_MapPolygon_JSON] CHECK  ((isjson([map_polygon])=(1)))
+GO
+ALTER TABLE [dbo].[Zone] CHECK CONSTRAINT [CK_Zone_MapPolygon_JSON]
+GO
+ALTER TABLE [dbo].[Zone]  WITH CHECK ADD  CONSTRAINT [CK_Zone_MinStaff] CHECK  (([min_staff]>=(0)))
+GO
+ALTER TABLE [dbo].[Zone] CHECK CONSTRAINT [CK_Zone_MinStaff]
+GO
+ALTER TABLE [dbo].[Zone]  WITH CHECK ADD  CONSTRAINT [CK_Zone_Status] CHECK  (([status]='INACTIVE' OR [status]='ACTIVE'))
+GO
+ALTER TABLE [dbo].[Zone] CHECK CONSTRAINT [CK_Zone_Status]
+GO
+ALTER TABLE [dbo].[ZoneAdjacency]  WITH CHECK ADD  CONSTRAINT [CK_ZoneAdjacency_DifferentZones] CHECK  (([zone_id]<>[adjacent_zone_id]))
+GO
+ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZones]
+GO
+ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_ConfigVersion] CHECK  (([config_version] IS NULL OR [config_version]>(0)))
+GO
+ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_ConfigVersion]
+GO
+ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_Json] CHECK  (([metadata_json] IS NULL OR isjson([metadata_json])=(1)))
+GO
+ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_Json]
+GO
+ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_Period] CHECK  (([period_end]>=[period_start]))
+GO
+ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_Period]
+GO
+SET NOEXEC OFF;
+GO
