@@ -2606,7 +2606,7 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicy]) <> 20 THROW 51234, 'Seed count mismatch for SLAPolicy.', 1;
     INSERT dbo.[SLAPolicyAction] ([action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled])
     SELECT [action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-05\"}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-03\"}","is_enabled":true},{"action_id":"9B0B8914-77A8-47B4-A1BF-B3896C0545EC","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"92139AEA-0620-4241-97F9-BDC668A79EF6","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-01\"}","is_enabled":true},{"action_id":"A448C7F2-6C9F-4FEE-B80D-C893EFB200AE","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode' +
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-05\"}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-03\"}","is_enabled":true},{"action_id":"9B0B8914-77A8-47B4-A1BF-B3896C0545EC","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"92139AEA-0620-4241-97F9-BDC668A79EF6","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-03\"}","is_enabled":true},{"action_id":"A448C7F2-6C9F-4FEE-B80D-C893EFB200AE","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode' +
         N'":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"990ECD77-37CD-4608-A727-A51E0E66C0EE","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"599B1329-45B1-479F-B704-C9FDAC6D926D","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-02\"}","is_enabled":true}]')
     WITH ([action_id] uniqueidentifier '$.action_id', [policy_id] uniqueidentifier '$.policy_id', [target_role_id] uniqueidentifier '$.target_role_id', [action_type] nvarchar(max) '$.action_type', [execution_mode] nvarchar(max) '$.execution_mode', [condition_json] nvarchar(max) '$.condition_json', [action_parameters_json] nvarchar(max) '$.action_parameters_json', [is_enabled] bit '$.is_enabled');
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicyAction]) <> 8 THROW 51234, 'Seed count mismatch for SLAPolicyAction.', 1;
@@ -2618,6 +2618,8 @@ BEGIN TRY
     DECLARE @DemoStart datetime2(0) = DATEADD(minute, DATEDIFF(minute, @MinuteAnchor, @DemoLocal) + 10, @MinuteAnchor);
     DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 8, @DemoStart);
     DECLARE @DemoDay date = CONVERT(date, @DemoStart);
+    DECLARE @DemoTomorrow date = DATEADD(day, 1, @DemoDay);
+    DECLARE @DemoTomorrowWeek date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoTomorrow) % 7), @DemoTomorrow);
     DECLARE @DemoMonday date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoDay) % 7), @DemoDay);
     DECLARE @DemoNextMonday date = DATEADD(day, 7, @DemoMonday);
     -- The earliest peer-swap slot (Tuesday 08:00) needs more than 48 hours of lead time.
@@ -2634,7 +2636,7 @@ BEGIN TRY
     DECLARE @SupportFloorId uniqueidentifier = NEWID();
 
     INSERT dbo.Supermarket (supermarket_id, code, name, address, status, created_at, updated_at)
-    VALUES (@DemoStoreId, 'DEMO-MAIN', N'DEMO Defense Store', N'Defense 1.1 test location', 'ACTIVE', @DemoNow, @DemoNow);
+    VALUES (@DemoStoreId, 'DEMO-MAIN', N'Riverside Supermarket', N'Riverside district', 'ACTIVE', @DemoNow, @DemoNow);
 
     -- DS-01a has a branch that uses the existing First Floor. Floor 3 is free to exercise creation.
     INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, created_at, updated_at)
@@ -2652,7 +2654,8 @@ BEGIN TRY
             ORDER BY p.ordinal FOR JSON PATH),
            'ACTIVE', @DemoNow, @DemoNow, z.color, z.area_m2, 0
     FROM (VALUES
-        (@RetailFloorId, 'D1-CHECKOUT', N'Checkout Area', 'CHECKOUT', '#3B82F6', 0.360, 0.600, 0.710, 0.845, NULL),
+        (@RetailFloorId, 'D1-CHECKOUT-1', N'Checkout 1', 'CHECKOUT', '#3B82F6', 0.360, 0.600, 0.470, 0.845, NULL),
+        (@RetailFloorId, 'D1-CHECKOUT-2', N'Checkout 2', 'CHECKOUT', '#2563EB', 0.480, 0.600, 0.590, 0.845, NULL),
         (@RetailFloorId, 'D1-AISLE', N'Household Aisle', 'AISLES', '#22C55E', 0.440, 0.190, 0.510, 0.555, NULL),
         (@RetailFloorId, 'D1-DENSITY', N'Household Aisle - Section B', 'AISLES', '#F59E0B', 0.515, 0.330, 0.570, 0.555, 5.00),
         (@RetailFloorId, 'D1-DENSITY-C', N'Household Aisle - Section C', 'AISLES', '#EAB308', 0.385, 0.330, 0.435, 0.555, NULL),
@@ -2674,8 +2677,8 @@ BEGIN TRY
     INSERT dbo.ZoneAdjacency (zone_id, adjacent_zone_id, created_at)
     SELECT direction.zone_id, direction.adjacent_zone_id, @DemoNow
     FROM (VALUES
-        ('D1-CHECKOUT', 'D1-AISLE'), ('D1-CHECKOUT', 'D1-ENTRANCE'), ('D1-CHECKOUT', 'D1-EXIT'),
-        ('D1-CHECKOUT', 'D1-BAKERY'), ('D1-ENTRANCE', 'D1-BAKERY'),
+        ('D1-CHECKOUT-1', 'D1-AISLE'), ('D1-CHECKOUT-2', 'D1-AISLE'),
+        ('D1-ENTRANCE', 'D1-BAKERY'),
         ('D1-AISLE', 'D1-DENSITY'), ('D1-AISLE', 'D1-DENSITY-C'), ('D1-AISLE', 'D1-DAIRY'),
         ('D1-DENSITY', 'D1-CARE'), ('D1-DENSITY-C', 'D1-SNACKS'),
         ('D1-SNACKS', 'D1-BEVERAGES'), ('D1-BEVERAGES', 'D1-PRODUCE'),
@@ -2686,15 +2689,16 @@ BEGIN TRY
     JOIN dbo.Zone a ON a.code = pair.left_code
     JOIN dbo.Zone b ON b.code = pair.right_code AND b.floor_id = a.floor_id
     CROSS APPLY (VALUES (a.zone_id, b.zone_id), (b.zone_id, a.zone_id)) direction(zone_id, adjacent_zone_id);
-    IF @@ROWCOUNT <> 34 THROW 51240, 'Expected 17 bidirectional demo adjacency pairs.', 1;
+    IF @@ROWCOUNT <> 30 THROW 51240, 'Expected 15 bidirectional demo adjacency pairs.', 1;
 
-    -- The plan refers to numbered counters. Enable monitoring only after real camera mappings are ready.
+    -- Checkout 3 is created through the demo UI. All camera ROIs are drawn during the demo.
     INSERT dbo.CheckoutCounter (zone_id, code, name, is_enabled, created_at, updated_at)
     SELECT z.zone_id, c.code, c.name, 0, @DemoNow, @DemoNow
     FROM dbo.Zone z
-    CROSS JOIN (VALUES ('COUNTER-01', N'Counter 1'), ('COUNTER-02', N'Counter 2'),
-                       ('COUNTER-03', N'Counter 3'), ('COUNTER-04', N'Counter 4')) c(code, name)
-    WHERE z.code = 'D1-CHECKOUT';
+    JOIN (VALUES ('D1-CHECKOUT-1', 'C01', N'Checkout Counter 1'),
+                 ('D1-CHECKOUT-2', 'C02', N'Checkout Counter 2')) c(zone_code, code, name)
+      ON c.zone_code = z.code;
+    IF @@ROWCOUNT <> 2 THROW 51241, 'Expected two seeded checkout counters.', 1;
 
     DECLARE @DemoAccounts table (
         code nvarchar(50) PRIMARY KEY, email nvarchar(255) NOT NULL UNIQUE, full_name nvarchar(150) NOT NULL,
@@ -2702,27 +2706,27 @@ BEGIN TRY
         demo_password varchar(36) NOT NULL, password_hash nvarchar(500) NULL
     );
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
-    VALUES ('D1-ADMIN', 'admin@gmail.com', N'QA Admin', 'ADMIN', 0, NULL, 'admin123@'),
-           ('D1-OPERATOR-A', 'operator@gmail.com', N'QA Operator A', 'OPERATOR', 0, NULL, 'oper123@'),
-           ('D1-OPERATOR-B', 'operator1@gmail.com', N'QA Operator B', 'OPERATOR', 1, NULL, 'oper123@'),
-           ('D1-MANAGER', 'manager@gmail.com', N'QA Manager A', 'MANAGER', 0, NULL, 'manager123@'),
-           ('D1-MANAGER-B', 'manager1@gmail.com', N'QA Manager B', 'MANAGER', 1, NULL, 'manager123@');
+    VALUES ('D1-ADMIN', 'admin@gmail.com', N'Store Admin', 'ADMIN', 0, NULL, 'admin123@'),
+           ('D1-OPERATOR-A', 'operator@gmail.com', N'Operations Lead', 'OPERATOR', 0, NULL, 'oper123@'),
+           ('D1-OPERATOR-B', 'operator1@gmail.com', N'Operations Assistant', 'OPERATOR', 1, NULL, 'oper123@'),
+           ('D1-MANAGER', 'manager@gmail.com', N'Store Manager', 'MANAGER', 0, NULL, 'manager123@'),
+           ('D1-MANAGER-B', 'manager1@gmail.com', N'Assistant Manager', 'MANAGER', 1, NULL, 'manager123@');
 
-    -- Assign continuous email numbers in specialty order. Existing codes keep the demo roster intact.
+    -- Preserve the original email numbers when reducing the Cashier roster.
     WITH DemoStaff AS (
         SELECT g.prefix, g.display_name, g.specialty_code, s.suffix,
-               CONVERT(int, ROW_NUMBER() OVER (ORDER BY g.specialty_code, s.number) - 1) AS account_number
-        FROM (VALUES ('CASHIER', N'Cashier', 'SPC-01', 8), ('FLOOR', N'Floor Staff', 'SPC-02', 6),
-                     ('CLEANER', N'Cleaner', 'SPC-03', 6), ('SECURITY', N'Security Guard', 'SPC-04', 4),
-                     ('ELECTRICIAN', N'Electrician', 'SPC-05', 4), ('PLUMBER', N'Plumber', 'SPC-06', 2),
-                     ('TECHNICIAN', N'Technician', 'SPC-07', 2)) g(prefix, display_name, specialty_code, staff_count)
+               g.email_offset + s.number - 1 AS account_number
+        FROM (VALUES ('CASHIER', N'Cashier', 'SPC-01', 3, 0), ('FLOOR', N'Floor Staff', 'SPC-02', 6, 8),
+                     ('CLEANER', N'Cleaner', 'SPC-03', 6, 14), ('SECURITY', N'Security Guard', 'SPC-04', 4, 20),
+                     ('ELECTRICIAN', N'Electrician', 'SPC-05', 4, 24), ('PLUMBER', N'Plumber', 'SPC-06', 2, 28),
+                     ('TECHNICIAN', N'Technician', 'SPC-07', 2, 30)) g(prefix, display_name, specialty_code, staff_count, email_offset)
         CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
                            ('E', 5), ('F', 6), ('G', 7), ('H', 8)) s(suffix, number)
         WHERE s.number <= g.staff_count
     )
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
     SELECT CONCAT('D1-', prefix, '-', suffix), CONCAT('staff', NULLIF(account_number, 0), '@gmail.com'),
-           CONCAT(N'QA ', display_name, N' ', suffix), 'STAFF', account_number, specialty_code, 'staff123@'
+           CONCAT(display_name, N' ', suffix), 'STAFF', account_number, specialty_code, 'staff123@'
     FROM DemoStaff;
 
     -- ASP.NET Identity V3 password format used by Back-End PasswordService.
@@ -2775,14 +2779,15 @@ BEGIN TRY
     FROM @DemoAccounts a JOIN dbo.Role r ON r.name = a.role_name
     LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
-    IF @@ROWCOUNT <> 37 THROW 51235, 'Expected 37 Defense demo accounts.', 1;
+    IF @@ROWCOUNT <> 32 THROW 51235, 'Expected 32 Defense demo accounts.', 1;
 
     -- Review and activate these drafts after installing and testing the actual camera ROIs.
     DECLARE @DemoAdminId uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-ADMIN');
-    DECLARE @QueueConfig uniqueidentifier = NEWID(), @DensityConfig uniqueidentifier = NEWID();
+    DECLARE @QueueConfig1 uniqueidentifier = NEWID(), @QueueConfig2 uniqueidentifier = NEWID(), @DensityConfig uniqueidentifier = NEWID();
     INSERT dbo.MonitoringConfiguration (config_id, zone_id, name, confidence_threshold, status, created_by_user_id, created_at, updated_at)
     SELECT v.config_id, z.zone_id, v.name, 0.50, 'DRAFT', @DemoAdminId, @DemoNow, @DemoNow
-    FROM (VALUES (@QueueConfig, 'D1-CHECKOUT', N'Checkout Queue Monitoring'),
+    FROM (VALUES (@QueueConfig1, 'D1-CHECKOUT-1', N'Checkout 1 Queue Monitoring'),
+                 (@QueueConfig2, 'D1-CHECKOUT-2', N'Checkout 2 Queue Monitoring'),
                  (@DensityConfig, 'D1-DENSITY', N'Household Aisle Crowd Monitoring')) v(config_id, zone_code, name)
     JOIN dbo.Zone z ON z.code = v.zone_code;
 
@@ -2790,13 +2795,15 @@ BEGIN TRY
                                threshold_unit, sustain_sec, cooldown_sec, clear_duration_sec, parameters_json, enabled, created_at, updated_at)
     SELECT v.config_id, t.event_type_id, 'OPERATIONAL_EVENT', v.warning, v.critical, v.unit,
            5, 30, 5, v.parameters, 1, @DemoNow, @DemoNow
-    FROM (VALUES (@QueueConfig, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
+    FROM (VALUES (@QueueConfig1, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
+                 (@QueueConfig2, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
                  (@DensityConfig, 'CONGESTION', 0.60, 1.00, 'PEOPLE_PER_M2', N'{"warningExitThreshold":0.50,"criticalExitThreshold":0.80}'))
                  v(config_id, event_code, warning, critical, unit, parameters)
     JOIN dbo.OperationalEventType t ON t.code = v.event_code AND t.status = 'ACTIVE';
-    IF @@ROWCOUNT <> 2 THROW 51239, 'Expected two Defense demo monitoring rules.', 1;
+    IF @@ROWCOUNT <> 3 THROW 51239, 'Expected three Defense demo monitoring rules.', 1;
 
     DECLARE @LiveShift uniqueidentifier = NEWID();
+    DECLARE @TomorrowShift uniqueidentifier = NEWID();
     DECLARE @LateShift uniqueidentifier = NEWID();
     DECLARE @SwapShift uniqueidentifier = NEWID();
     DECLARE @SecondSwapShift uniqueidentifier = NEWID();
@@ -2804,6 +2811,7 @@ BEGIN TRY
     DECLARE @ConflictAfternoon uniqueidentifier = NEWID();
     INSERT dbo.Shift (shift_id, supermarket_id, name, start_time, end_time, status, created_at, updated_at, week_start)
     VALUES (@LiveShift, @DemoStoreId, N'Demo Operations Shift', CONVERT(time(0), @DemoStart), CONVERT(time(0), @DemoEnd), 'ACTIVE', @DemoNow, @DemoNow, @DemoMonday),
+           (@TomorrowShift, @DemoStoreId, N'Morning Shift', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, @DemoTomorrowWeek),
            (@LateShift, @DemoStoreId, N'Maintenance Closing Shift', CONVERT(time(0), @LateShiftStart), CONVERT(time(0), @LateShiftEnd), 'ACTIVE', @DemoNow, @DemoNow, @LateShiftWeek),
            (@SwapShift, @DemoStoreId, N'Morning Shift', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, @DemoNextMonday),
            (@SecondSwapShift, @DemoStoreId, N'Morning Shift', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 7, @DemoNextMonday)),
@@ -2816,33 +2824,31 @@ BEGIN TRY
         PRIMARY KEY (code, shift_id, work_date)
     );
     INSERT @DemoSlots (code, shift_id, work_date, zone_code)
-    VALUES ('D1-CASHIER-A', @LiveShift, @DemoDay, 'D1-CHECKOUT'), ('D1-CASHIER-B', @LiveShift, @DemoDay, 'D1-CHECKOUT'),
+    VALUES ('D1-CASHIER-A', @LiveShift, @DemoDay, 'D1-CHECKOUT-1'), ('D1-CASHIER-B', @LiveShift, @DemoDay, 'D1-CHECKOUT-2'),
+           ('D1-CASHIER-A', @TomorrowShift, @DemoTomorrow, 'D1-CHECKOUT-1'),
            ('D1-CLEANER-A', @LiveShift, @DemoDay, 'D1-AISLE'), ('D1-CLEANER-B', @LiveShift, @DemoDay, 'D1-AISLE'),
-           ('D1-FLOOR-A', @LiveShift, @DemoDay, 'D1-DENSITY'), ('D1-SECURITY-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
+           ('D1-FLOOR-A', @LiveShift, @DemoDay, 'D1-DENSITY'), ('D1-FLOOR-B', @LiveShift, @DemoDay, 'D1-AISLE'),
+           ('D1-SECURITY-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
            ('D1-ELECTRICIAN-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
            ('D1-CLEANER-C', @LateShift, @LateShiftDay, 'D1-SUPPORT'),
-           ('D1-CASHIER-A', @SwapShift, DATEADD(day, 1, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-B', @SwapShift, DATEADD(day, 2, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-A', @SwapShift, DATEADD(day, 3, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-A', @SwapShift, DATEADD(day, 4, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-A', @SecondSwapShift, DATEADD(day, 8, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-B', @SecondSwapShift, DATEADD(day, 9, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-A', @SecondSwapShift, DATEADD(day, 10, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-A', @ConflictMorning, DATEADD(day, 15, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-B', @ConflictAfternoon, DATEADD(day, 15, @DemoNextMonday), 'D1-CHECKOUT'),
-           ('D1-CASHIER-A', @ConflictMorning, DATEADD(day, 17, @DemoNextMonday), 'D1-CHECKOUT');
+           ('D1-CASHIER-A', @SecondSwapShift, DATEADD(day, 8, @DemoNextMonday), 'D1-AISLE'),
+           ('D1-CASHIER-B', @SecondSwapShift, DATEADD(day, 9, @DemoNextMonday), 'D1-AISLE'),
+           ('D1-CASHIER-A', @SecondSwapShift, DATEADD(day, 10, @DemoNextMonday), 'D1-AISLE'),
+           ('D1-CASHIER-A', @ConflictMorning, DATEADD(day, 15, @DemoNextMonday), 'D1-AISLE'),
+           ('D1-CASHIER-B', @ConflictAfternoon, DATEADD(day, 15, @DemoNextMonday), 'D1-AISLE'),
+           ('D1-CASHIER-A', @ConflictMorning, DATEADD(day, 17, @DemoNextMonday), 'D1-AISLE');
     INSERT @DemoSlots (code, shift_id, work_date, zone_code, status)
-    VALUES ('D1-CASHIER-C', @ConflictMorning, DATEADD(day, 18, @DemoNextMonday), 'D1-CHECKOUT', 'DRAFT');
+    VALUES ('D1-CASHIER-C', @ConflictMorning, DATEADD(day, 18, @DemoNextMonday), 'D1-AISLE', 'DRAFT');
 
     INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, created_at, updated_at)
     SELECT s.assignment_id, u.user_id, s.shift_id, s.work_date, s.status, @DemoNow, @DemoNow
     FROM @DemoSlots s JOIN dbo.UserAccount u ON u.code = s.code;
-    IF @@ROWCOUNT <> 19 THROW 51236, 'Expected 19 Defense demo shift assignments.', 1;
+    IF @@ROWCOUNT <> 17 THROW 51236, 'Expected 17 Defense demo shift assignments.', 1;
 
     INSERT dbo.StaffZoneAssignment (shift_assignment_id, zone_id, status, assigned_at)
     SELECT s.assignment_id, z.zone_id, 'ACTIVE', @DemoNow
     FROM @DemoSlots s JOIN dbo.Zone z ON z.code = s.zone_code;
-    IF @@ROWCOUNT <> 19 THROW 51237, 'Expected 19 Defense demo zone assignments.', 1;
+    IF @@ROWCOUNT <> 17 THROW 51237, 'Expected 17 Defense demo zone assignments.', 1;
 
     -- An existing Manager-help request for the DS-04b duplicate request check.
     INSERT dbo.ShiftSwapRequest (request_type, requested_by_user_id, requester_shift_assignment_id,
