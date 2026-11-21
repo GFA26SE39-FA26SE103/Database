@@ -2622,8 +2622,10 @@ BEGIN TRY
     DECLARE @DemoTomorrowWeek date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoTomorrow) % 7), @DemoTomorrow);
     DECLARE @DemoMonday date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoDay) % 7), @DemoDay);
     DECLARE @DemoNextMonday date = DATEADD(day, 7, @DemoMonday);
-    -- The earliest peer-swap slot (Tuesday 08:00) needs more than 48 hours of lead time.
-    IF DATEADD(hour, 32, CONVERT(datetime2(0), @DemoNextMonday)) <= DATEADD(hour, 48, @DemoLocal)
+    -- Keep the swap week separate from the next-day shift week. Each has its own Morning Shift.
+    -- The earliest peer-swap slot (Tuesday 08:00) also needs more than 48 hours of lead time.
+    IF @DemoTomorrowWeek = @DemoNextMonday
+       OR DATEADD(hour, 32, CONVERT(datetime2(0), @DemoNextMonday)) <= DATEADD(hour, 48, @DemoLocal)
         SET @DemoNextMonday = DATEADD(day, 7, @DemoNextMonday);
     DECLARE @DemoHistoryDay date = DATEADD(day, -2, @DemoDay);
     DECLARE @DemoHistoryAt datetime2(3) = DATEADD(hour, 3, CONVERT(datetime2(3), @DemoHistoryDay));
@@ -2937,7 +2939,8 @@ BEGIN TRY
            DATEADD(day, 14, @DemoNextMonday) AS conflict_test_week, DATEADD(day, 21, @DemoNextMonday) AS empty_publish_week,
            @DemoHistoryDay AS analytics_from, DATEADD(day, 1, @DemoHistoryDay) AS analytics_to, 'Household Aisle' AS analytics_zone,
            DATEADD(day, -30, @DemoDay) AS empty_analytics_from, DATEADD(day, -29, @DemoDay) AS empty_analytics_to,
-           2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks;
+           2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks,
+           @DemoLocal AS seed_at_vietnam, @DemoTomorrow AS tomorrow_shift_date_vietnam;
 
     SELECT @A1Incident AS a1_open_incident_id, @WarningEvent AS analytics_warning_event_id, @CriticalEvent AS analytics_critical_event_id,
            @ClosedIncident AS analytics_closed_incident_id, @DismissedIncident AS analytics_dismissed_incident_id,
