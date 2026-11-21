@@ -1,7 +1,8 @@
 -- FA26SE103 schema reset. Run against the user database selected in your SQL client.
 -- WARNING: Deletes ALL user tables and their data in that database before recreating this schema.
--- No database creation, file paths, logins, users, or operational test rows.
--- Recreates schema and seeds reference catalogs/policies from an embedded snapshot.
+-- Recreates schema, reference catalogs/policies, and the Defense 1.1 demo dataset.
+-- After success, the results show the demo dates and newly generated application passwords.
+-- Camera streams, floor-plan uploads, and mobile push registration need the running application.
 -- Current Backend still expects legacy nullable columns/index names; checks below forbid their obsolete Incident paths.
 -- Run as one script in one SQL Server session. Verify the selected database before execution.
 SET NOCOUNT ON;
@@ -2579,7 +2580,7 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[StaffSpecialty]) <> 7 THROW 51234, 'Seed count mismatch for StaffSpecialty.', 1;
     INSERT dbo.[TaskType] ([task_type_id], [code], [name], [description], [required_specialty_id], [source_category])
     SELECT [task_type_id], [code], [name], [description], [required_specialty_id], [source_category]
-    FROM OPENJSON(N'[{"task_type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-01","name":"Open Additional Checkout","description":"Open and operate an additional checkout to reduce a long queue.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Long Queue"},{"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-02","name":"Support Checkout Service","description":"Assist checkout service to reduce excessive customer waiting time.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Excessive Waiting Time"},{"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-05","name":"Reinforce Checkout Capacity","description":"Reinforce active checkout capacity when service capacity is insufficient.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Checkout Capacity Issue"},{"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-03","name":"Redirect Customer Flow","description":"Redirect customers to reduce congestion and maintain safe movement.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding \/ Congestion"},{"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-10","name":"Remove Pathway Obstruction","description":"Remove or safely control an obstruction affecting a customer or staff pathway.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Pathway Obstruction"},{"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-06","name":"Clean Liquid Spill","description":"Contain and clean a confirmed liquid spill using approved safety procedures.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Spills"},{"task_type_id":"AFC1423E-F36B-1410-8' +
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"task_type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-01","name":"Open Additional Checkout","description":"Open and operate an additional checkout to reduce a long queue.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Long Queue"},{"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-02","name":"Support Checkout Service","description":"Assist checkout service to reduce excessive customer waiting time.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Excessive Waiting Time"},{"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-05","name":"Reinforce Checkout Capacity","description":"Reinforce active checkout capacity when service capacity is insufficient.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Checkout Capacity Issue"},{"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-03","name":"Redirect Customer Flow","description":"Redirect customers to reduce congestion and maintain safe movement.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding \/ Congestion"},{"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-10","name":"Remove Pathway Obstruction","description":"Remove or safely control an obstruction affecting a customer or staff pathway.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Pathway Obstruction"},{"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-06","name":"Clean Liquid Spill","description":"Contain and clean a confirmed liquid spill using approved safety procedures.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Spills"},{"task_type_id":"AFC1423E-F36B-1410-8' +
         N'EA3-00A58C1F9867","code":"TT-11","name":"Clean Affected Area","description":"Clean and restore an area reported for a cleanliness problem.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Cleanliness Problems"},{"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-04","name":"Manage Congested Access","description":"Secure and manage access around a congested area.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding \/ Congestion"},{"task_type_id":"B6C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-12","name":"Isolate Hazardous Area","description":"Isolate access to a confirmed hazardous area before corrective work proceeds.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"D2C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-16","name":"Respond to Fallen Person","description":"Secure the scene, assess immediate safety and notify the Operator; request qualified emergency assistance when indicated.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-07","name":"Repair Electrical Equipment","description":"Inspect and repair an electrical equipment fault within qualified responsibility.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"BDC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-13","name":"Resolve Electrical Hazard","description":"Correct a confirmed electrical hazard after the area is safely isolated.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"9AC1423E-F36B-1410-8EA3' +
         N'-00A58C1F9867","code":"TT-08","name":"Repair Plumbing Equipment","description":"Inspect and repair a plumbing equipment fault within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"C4C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-14","name":"Resolve Plumbing Hazard","description":"Correct a confirmed plumbing hazard within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-09","name":"Repair General Equipment","description":"Inspect and repair a general mechanical equipment fault.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"CBC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-15","name":"Resolve Mechanical Hazard","description":"Correct a confirmed mechanical hazard within qualified responsibility.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"}]')
     WITH ([task_type_id] uniqueidentifier '$.task_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [required_specialty_id] uniqueidentifier '$.required_specialty_id', [source_category] nvarchar(max) '$.source_category');
@@ -2591,13 +2592,13 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[OperationalEventType]) <> 4 THROW 51234, 'Seed count mismatch for OperationalEventType.', 1;
     INSERT dbo.[IncidentType] ([incident_type_id], [code], [name], [description], [requires_before_photo], [status])
     SELECT [incident_type_id], [code], [name], [description], [requires_before_photo], [status]
-    FROM OPENJSON(N'[{"incident_type_id":"E1C7423E-F36B-1410-8EA1-00A58C1F9867","code":"LONG_QUEUE","name":"Long Queue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"E7C7423E-F36B-1410-8EA1-00A58C1F9867","code":"EXCESSIVE_WAITING_TIME","name":"Excessive Waiting Time","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"EDC7423E-F36B-1410-8EA1-00A58C1F9867","code":"OVERCROWDING_CONGESTION","name":"Overcrowding \/ Congestion","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"F3C7423E-F36B-1410-8EA1-00A58C1F9867","code":"CHECKOUT_CAPACITY_ISSUE","name":"Checkout Capacity Issue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill \/ Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","code":"SAFETY_HAZARD","name":"Safety Hazard","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"17C8423E-F36B-1410-8EA1-00A58C1F9867","code":"OTHER_OPERATIONAL_ISSUE","name":"Other Operational Issue","descript' +
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"E1C7423E-F36B-1410-8EA1-00A58C1F9867","code":"LONG_QUEUE","name":"Long Queue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"E7C7423E-F36B-1410-8EA1-00A58C1F9867","code":"EXCESSIVE_WAITING_TIME","name":"Excessive Waiting Time","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"EDC7423E-F36B-1410-8EA1-00A58C1F9867","code":"OVERCROWDING_CONGESTION","name":"Overcrowding \/ Congestion","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"F3C7423E-F36B-1410-8EA1-00A58C1F9867","code":"CHECKOUT_CAPACITY_ISSUE","name":"Checkout Capacity Issue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill \/ Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","code":"SAFETY_HAZARD","name":"Safety Hazard","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"17C8423E-F36B-1410-8EA1-00A58C1F9867","code":"OTHER_OPERATIONAL_ISSUE","name":"Other Operational Issue","descript' +
         N'ion":null,"requires_before_photo":false,"status":"ACTIVE"}]')
     WITH ([incident_type_id] uniqueidentifier '$.incident_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [requires_before_photo] bit '$.requires_before_photo', [status] nvarchar(max) '$.status');
     IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 10 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
     INSERT dbo.[SLAPolicy] ([policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version])
     SELECT [policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version]
-    FROM OPENJSON(N'[{"policy_id":"D9C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E0C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E7C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"EEC1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F5C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_' +
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"policy_id":"D9C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E0C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E7C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"EEC1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F5C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_' +
         N'type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C5BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C7BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C9BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CBBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CDBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,' +
         N'"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CFBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D1BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"9AC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D5BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D7BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"AFC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"' +
         N'policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","problem_domain":"OPERATIONAL_EVENT","event_type_id":"A976BFD1-125B-4EEC-96FF-0B1A94B15F9F","incident_type_id":null,"task_type_id":null,"priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","problem_domain":"OPERATIONAL_EVENT","event_type_id":"5408F066-5F5C-47EB-A175-136E889F5DDF","incident_type_id":null,"task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","problem_domain":"OPERATIONAL_EVENT","event_type_id":"DDE08EA2-42FC-4B62-9A94-53389FC4367E","incident_type_id":null,"task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","problem_domain":"OPERATIONAL_EVENT","event_type_id":"105F035D-703E-4B15-AB8A-5B6CAD7F0FEA","incident_type_id":null,"task_type_id":null,"priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1}]')
@@ -2605,11 +2606,252 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicy]) <> 20 THROW 51234, 'Seed count mismatch for SLAPolicy.', 1;
     INSERT dbo.[SLAPolicyAction] ([action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled])
     SELECT [action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled]
-    FROM OPENJSON(N'[{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-05\"}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-03\"}","is_enabled":true},{"action_id":"9B0B8914-77A8-47B4-A1BF-B3896C0545EC","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"92139AEA-0620-4241-97F9-BDC668A79EF6","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-01\"}","is_enabled":true},{"action_id":"A448C7F2-6C9F-4FEE-B80D-C893EFB200AE","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode' +
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-05\"}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-03\"}","is_enabled":true},{"action_id":"9B0B8914-77A8-47B4-A1BF-B3896C0545EC","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"92139AEA-0620-4241-97F9-BDC668A79EF6","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-01\"}","is_enabled":true},{"action_id":"A448C7F2-6C9F-4FEE-B80D-C893EFB200AE","policy_id":"F33DBAAA-A8C5-48BA-93E3-9BEC922C473E","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode' +
         N'":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"990ECD77-37CD-4608-A727-A51E0E66C0EE","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"599B1329-45B1-479F-B704-C9FDAC6D926D","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-02\"}","is_enabled":true}]')
     WITH ([action_id] uniqueidentifier '$.action_id', [policy_id] uniqueidentifier '$.policy_id', [target_role_id] uniqueidentifier '$.target_role_id', [action_type] nvarchar(max) '$.action_type', [execution_mode] nvarchar(max) '$.execution_mode', [condition_json] nvarchar(max) '$.condition_json', [action_parameters_json] nvarchar(max) '$.action_parameters_json', [is_enabled] bit '$.is_enabled');
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicyAction]) <> 8 THROW 51234, 'Seed count mismatch for SLAPolicyAction.', 1;
+
+    -- Defense 1.1 demo seed. The entire reference and demo dataset commits together.
+    DECLARE @DemoNow datetime2(3) = SYSUTCDATETIME();
+    DECLARE @DemoLocal datetime2(3) = DATEADD(hour, 7, @DemoNow);
+    DECLARE @MinuteAnchor datetime2(0) = '20000101';
+    DECLARE @DemoStart datetime2(0) = DATEADD(minute, DATEDIFF(minute, @MinuteAnchor, @DemoLocal) + 10, @MinuteAnchor);
+    DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 4, @DemoStart);
+    DECLARE @DemoDay date = CONVERT(date, @DemoStart);
+    DECLARE @DemoMonday date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoDay) % 7), @DemoDay);
+    DECLARE @DemoNextMonday date = DATEADD(day, 7, @DemoMonday);
+    DECLARE @DemoHistoryDay date = DATEADD(day, -2, CONVERT(date, @DemoLocal));
+    DECLARE @DemoHistoryAt datetime2(3) = DATEADD(hour, 3, CONVERT(datetime2(3), @DemoHistoryDay));
+    DECLARE @DemoStoreId uniqueidentifier = NEWID();
+    DECLARE @RetailFloorId uniqueidentifier = NEWID();
+    DECLARE @SupportFloorId uniqueidentifier = NEWID();
+
+    INSERT dbo.Supermarket (supermarket_id, code, name, address, status, created_at, updated_at)
+    VALUES (@DemoStoreId, 'DEMO-MAIN', N'DEMO Defense Store', N'Defense 1.1 test location', 'ACTIVE', @DemoNow, @DemoNow);
+
+    -- Floor 90 is intentionally free for the create-floor scenario (DS-01a).
+    INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, created_at, updated_at)
+    VALUES (@RetailFloorId, @DemoStoreId, 91, N'DEMO Retail', @DemoNow, @DemoNow),
+           (@SupportFloorId, @DemoStoreId, 92, N'DEMO Support', @DemoNow, @DemoNow);
+
+    INSERT dbo.Zone (floor_id, code, name, zone_type, map_polygon, status, created_at, updated_at, color_hex, area_m2, min_staff)
+    VALUES
+        (@RetailFloorId, 'D1-CHECKOUT', N'DEMO Checkout', 'CHECKOUT', N'[{"X":0.12,"Y":0.20},{"X":0.40,"Y":0.20},{"X":0.40,"Y":0.55},{"X":0.12,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#3B82F6', NULL, 0),
+        (@RetailFloorId, 'D1-AISLE', N'DEMO Aisle', 'AISLES', N'[{"X":0.43,"Y":0.20},{"X":0.70,"Y":0.20},{"X":0.70,"Y":0.55},{"X":0.43,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#22C55E', NULL, 0),
+        (@RetailFloorId, 'D1-DENSITY', N'DEMO Density', 'AISLES', N'[{"X":0.18,"Y":0.60},{"X":0.43,"Y":0.60},{"X":0.43,"Y":0.80},{"X":0.18,"Y":0.80}]', 'ACTIVE', @DemoNow, @DemoNow, '#F59E0B', NULL, 0),
+        (@SupportFloorId, 'D1-SUPPORT', N'DEMO Support', 'AISLES', N'[{"X":0.12,"Y":0.20},{"X":0.33,"Y":0.20},{"X":0.33,"Y":0.55},{"X":0.12,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#8B5CF6', NULL, 0),
+        (@SupportFloorId, 'D1-ANALYTICS', N'DEMO Analytics', 'AISLES', N'[{"X":0.36,"Y":0.20},{"X":0.58,"Y":0.20},{"X":0.58,"Y":0.55},{"X":0.36,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#06B6D4', NULL, 0),
+        (@SupportFloorId, 'D1-EMPTY', N'DEMO Empty', 'AISLES', N'[{"X":0.61,"Y":0.20},{"X":0.84,"Y":0.20},{"X":0.84,"Y":0.55},{"X":0.61,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#64748B', NULL, 0);
+
+    DECLARE @DemoCheckoutId uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-CHECKOUT');
+    DECLARE @DemoAisleId uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-AISLE');
+    INSERT dbo.ZoneAdjacency (zone_id, adjacent_zone_id, created_at)
+    VALUES (@DemoCheckoutId, @DemoAisleId, @DemoNow), (@DemoAisleId, @DemoCheckoutId, @DemoNow);
+
+    DECLARE @DemoAccounts table (
+        code nvarchar(50) PRIMARY KEY, email nvarchar(255) NOT NULL UNIQUE, full_name nvarchar(150) NOT NULL,
+        role_name nvarchar(50) NOT NULL, specialty_code nvarchar(100) NULL, demo_password varchar(36) NULL,
+        password_hash nvarchar(500) NULL
+    );
+    INSERT @DemoAccounts (code, email, full_name, role_name, specialty_code)
+    VALUES ('D1-ADMIN', 'qa.admin@defense.test', N'QA Admin', 'ADMIN', NULL),
+           ('D1-OPERATOR-A', 'qa.operator@defense.test', N'QA Operator A', 'OPERATOR', NULL),
+           ('D1-OPERATOR-B', 'qa.operator.b@defense.test', N'QA Operator B', 'OPERATOR', NULL),
+           ('D1-MANAGER', 'qa.manager@defense.test', N'QA Manager', 'MANAGER', NULL);
+    INSERT @DemoAccounts (code, email, full_name, role_name, specialty_code)
+    SELECT CONCAT('D1-', g.prefix, '-', s.suffix), CONCAT('qa.', LOWER(g.prefix), '.', LOWER(s.suffix), '@defense.test'),
+           CONCAT(N'QA ', g.display_name, N' ', s.suffix), 'STAFF', g.specialty_code
+    FROM (VALUES ('CASHIER', N'Cashier', 'SPC-01', 4), ('FLOOR', N'Floor Staff', 'SPC-02', 3),
+                 ('CLEANER', N'Cleaner', 'SPC-03', 3), ('SECURITY', N'Security Guard', 'SPC-04', 2),
+                 ('ELECTRICIAN', N'Electrician', 'SPC-05', 2), ('PLUMBER', N'Plumber', 'SPC-06', 1),
+                 ('TECHNICIAN', N'Technician', 'SPC-07', 1)) g(prefix, display_name, specialty_code, staff_count)
+    CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4)) s(suffix, number)
+    WHERE s.number <= g.staff_count;
+
+    -- ASP.NET Identity V3 password format used by Back-End PasswordService.
+    -- PBKDF2-HMAC-SHA512, 100,000 rounds, 16-byte salt, first 32 bytes of block 1.
+    DECLARE @AccountCode nvarchar(50);
+    DECLARE demo_accounts CURSOR LOCAL FAST_FORWARD FOR SELECT code FROM @DemoAccounts ORDER BY code;
+    OPEN demo_accounts;
+    FETCH NEXT FROM demo_accounts INTO @AccountCode;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        DECLARE @Password varchar(36) = CONVERT(varchar(36), CRYPT_GEN_RANDOM(18), 2);
+        DECLARE @Salt binary(16) = CRYPT_GEN_RANDOM(16);
+        DECLARE @PasswordBytes varbinary(36) = CONVERT(varbinary(36), @Password);
+        DECLARE @InnerPad varbinary(128) = 0x, @OuterPad varbinary(128) = 0x;
+        DECLARE @ByteIndex int = 1, @KeyByte int;
+        WHILE @ByteIndex <= 128
+        BEGIN
+            SET @KeyByte = CASE WHEN @ByteIndex <= DATALENGTH(@PasswordBytes)
+                                THEN CONVERT(int, SUBSTRING(@PasswordBytes, @ByteIndex, 1)) ELSE 0 END;
+            SET @InnerPad = @InnerPad + CONVERT(binary(1), @KeyByte ^ 54);
+            SET @OuterPad = @OuterPad + CONVERT(binary(1), @KeyByte ^ 92);
+            SET @ByteIndex += 1;
+        END;
+
+        DECLARE @U binary(64) = HASHBYTES('SHA2_512', @OuterPad + HASHBYTES('SHA2_512', @InnerPad + @Salt + 0x00000001));
+        DECLARE @Part1 bigint = CONVERT(bigint, SUBSTRING(@U, 1, 8)), @Part2 bigint = CONVERT(bigint, SUBSTRING(@U, 9, 8)),
+                @Part3 bigint = CONVERT(bigint, SUBSTRING(@U, 17, 8)), @Part4 bigint = CONVERT(bigint, SUBSTRING(@U, 25, 8));
+        DECLARE @Round int = 1;
+        WHILE @Round < 100000
+        BEGIN
+            SET @U = HASHBYTES('SHA2_512', @OuterPad + HASHBYTES('SHA2_512', @InnerPad + @U));
+            SET @Part1 = @Part1 ^ CONVERT(bigint, SUBSTRING(@U, 1, 8));
+            SET @Part2 = @Part2 ^ CONVERT(bigint, SUBSTRING(@U, 9, 8));
+            SET @Part3 = @Part3 ^ CONVERT(bigint, SUBSTRING(@U, 17, 8));
+            SET @Part4 = @Part4 ^ CONVERT(bigint, SUBSTRING(@U, 25, 8));
+            SET @Round += 1;
+        END;
+
+        DECLARE @IdentityV3 binary(61) = 0x0100000002000186A000000010 + @Salt
+            + CONVERT(binary(8), @Part1) + CONVERT(binary(8), @Part2) + CONVERT(binary(8), @Part3) + CONVERT(binary(8), @Part4);
+        UPDATE @DemoAccounts
+        SET demo_password = @Password,
+            password_hash = CAST(N'' AS xml).value('xs:base64Binary(sql:variable("@IdentityV3"))', 'nvarchar(500)')
+        WHERE code = @AccountCode;
+        FETCH NEXT FROM demo_accounts INTO @AccountCode;
+    END;
+    CLOSE demo_accounts;
+    DEALLOCATE demo_accounts;
+
+    INSERT dbo.UserAccount (role_id, email, password_hash, full_name, status, created_at, updated_at, code, specialty_id)
+    SELECT r.role_id, a.email, a.password_hash, a.full_name, 'ACTIVE', @DemoNow, @DemoNow, a.code, sp.specialty_id
+    FROM @DemoAccounts a JOIN dbo.Role r ON r.name = a.role_name
+    LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
+    WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
+    IF @@ROWCOUNT <> 20 THROW 51235, 'Expected 20 Defense demo accounts.', 1;
+
+    -- Review and activate these drafts after installing and testing the actual camera ROIs.
+    DECLARE @DemoAdminId uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-ADMIN');
+    DECLARE @QueueConfig uniqueidentifier = NEWID(), @DensityConfig uniqueidentifier = NEWID();
+    INSERT dbo.MonitoringConfiguration (config_id, zone_id, name, confidence_threshold, status, created_by_user_id, created_at, updated_at)
+    SELECT v.config_id, z.zone_id, v.name, 0.50, 'DRAFT', @DemoAdminId, @DemoNow, @DemoNow
+    FROM (VALUES (@QueueConfig, 'D1-CHECKOUT', N'D1 Long Queue'),
+                 (@DensityConfig, 'D1-DENSITY', N'D1 Crowd Density')) v(config_id, zone_code, name)
+    JOIN dbo.Zone z ON z.code = v.zone_code;
+
+    INSERT dbo.MonitoringRule (config_id, event_type_id, outcome_type, warning_threshold, critical_threshold,
+                               threshold_unit, sustain_sec, cooldown_sec, clear_duration_sec, parameters_json, enabled, created_at, updated_at)
+    SELECT v.config_id, t.event_type_id, 'OPERATIONAL_EVENT', v.warning, v.critical, v.unit,
+           5, 30, 5, v.parameters, 1, @DemoNow, @DemoNow
+    FROM (VALUES (@QueueConfig, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
+                 (@DensityConfig, 'CONGESTION', 0.60, 1.00, 'PEOPLE_PER_M2', N'{"warningExitThreshold":0.50,"criticalExitThreshold":0.80}'))
+                 v(config_id, event_code, warning, critical, unit, parameters)
+    JOIN dbo.OperationalEventType t ON t.code = v.event_code AND t.status = 'ACTIVE';
+    IF @@ROWCOUNT <> 2 THROW 51239, 'Expected two Defense demo monitoring rules.', 1;
+
+    DECLARE @LiveShift uniqueidentifier = NEWID();
+    DECLARE @SwapShift uniqueidentifier = NEWID();
+    DECLARE @SecondSwapShift uniqueidentifier = NEWID();
+    DECLARE @ConflictMorning uniqueidentifier = NEWID();
+    DECLARE @ConflictAfternoon uniqueidentifier = NEWID();
+    INSERT dbo.Shift (shift_id, supermarket_id, name, start_time, end_time, status, created_at, updated_at, week_start)
+    VALUES (@LiveShift, @DemoStoreId, N'D1 Test', CONVERT(time(0), @DemoStart), CONVERT(time(0), @DemoEnd), 'ACTIVE', @DemoNow, @DemoNow, @DemoMonday),
+           (@SwapShift, @DemoStoreId, N'D1 Morning', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, @DemoNextMonday),
+           (@SecondSwapShift, @DemoStoreId, N'D1 Morning', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 7, @DemoNextMonday)),
+           (@ConflictMorning, @DemoStoreId, N'D1 Morning', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 14, @DemoNextMonday)),
+           (@ConflictAfternoon, @DemoStoreId, N'D1 Afternoon', '12:00', '20:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 14, @DemoNextMonday));
+
+    DECLARE @DemoSlots table (
+        assignment_id uniqueidentifier DEFAULT NEWID(), code nvarchar(50), shift_id uniqueidentifier,
+        work_date date, zone_code nvarchar(50), status nvarchar(40) DEFAULT 'SCHEDULED',
+        PRIMARY KEY (code, shift_id, work_date)
+    );
+    INSERT @DemoSlots (code, shift_id, work_date, zone_code)
+    VALUES ('D1-CASHIER-A', @LiveShift, @DemoDay, 'D1-CHECKOUT'), ('D1-CASHIER-B', @LiveShift, @DemoDay, 'D1-CHECKOUT'),
+           ('D1-CLEANER-A', @LiveShift, @DemoDay, 'D1-AISLE'), ('D1-CLEANER-B', @LiveShift, @DemoDay, 'D1-AISLE'),
+           ('D1-FLOOR-A', @LiveShift, @DemoDay, 'D1-DENSITY'), ('D1-SECURITY-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
+           ('D1-ELECTRICIAN-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
+           ('D1-CASHIER-A', @SwapShift, DATEADD(day, 1, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-B', @SwapShift, DATEADD(day, 2, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-A', @SwapShift, DATEADD(day, 3, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-A', @SwapShift, DATEADD(day, 4, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-A', @SecondSwapShift, DATEADD(day, 8, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-B', @SecondSwapShift, DATEADD(day, 9, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-A', @SecondSwapShift, DATEADD(day, 10, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-A', @ConflictMorning, DATEADD(day, 15, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-B', @ConflictAfternoon, DATEADD(day, 15, @DemoNextMonday), 'D1-CHECKOUT'),
+           ('D1-CASHIER-A', @ConflictMorning, DATEADD(day, 17, @DemoNextMonday), 'D1-CHECKOUT');
+    INSERT @DemoSlots (code, shift_id, work_date, zone_code, status)
+    VALUES ('D1-CASHIER-C', @ConflictMorning, DATEADD(day, 18, @DemoNextMonday), 'D1-CHECKOUT', 'DRAFT');
+
+    INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, created_at, updated_at)
+    SELECT s.assignment_id, u.user_id, s.shift_id, s.work_date, s.status, @DemoNow, @DemoNow
+    FROM @DemoSlots s JOIN dbo.UserAccount u ON u.code = s.code;
+    IF @@ROWCOUNT <> 18 THROW 51236, 'Expected 18 Defense demo shift assignments.', 1;
+
+    INSERT dbo.StaffZoneAssignment (shift_assignment_id, zone_id, status, assigned_at)
+    SELECT s.assignment_id, z.zone_id, 'ACTIVE', @DemoNow
+    FROM @DemoSlots s JOIN dbo.Zone z ON z.code = s.zone_code;
+    IF @@ROWCOUNT <> 18 THROW 51237, 'Expected 18 Defense demo zone assignments.', 1;
+
+    -- An existing Manager-help request for the DS-04b duplicate request check.
+    INSERT dbo.ShiftSwapRequest (request_type, requested_by_user_id, requester_shift_assignment_id,
+                                reason_code, note, status, created_at, updated_at, expires_at)
+    SELECT 'COVER', a.user_id, a.shift_assignment_id, 'PERSONAL', N'D1 demo pending cover', 'PENDING_MANAGER',
+           @DemoNow, @DemoNow, DATEADD(hour, 1, CONVERT(datetime2(3), a.work_date))
+    FROM dbo.ShiftAssignment a JOIN dbo.UserAccount u ON u.user_id = a.user_id
+    WHERE a.shift_id = @ConflictMorning AND a.work_date = DATEADD(day, 17, @DemoNextMonday) AND u.code = 'D1-CASHIER-A';
+    IF @@ROWCOUNT <> 1 THROW 51238, 'Expected one Defense demo pending cover request.', 1;
+
+    -- DS-05a history is isolated on Floor 92. Its camera has no stream and runs no monitoring.
+    DECLARE @HistoryCamera uniqueidentifier = NEWID();
+    DECLARE @HistoryZone uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-ANALYTICS');
+    DECLARE @HistoryReporter uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-CLEANER-A');
+    DECLARE @HistoryEventType uniqueidentifier = (SELECT event_type_id FROM dbo.OperationalEventType WHERE code = 'LONG_QUEUE');
+    DECLARE @HistoryIncidentType uniqueidentifier = (SELECT incident_type_id FROM dbo.IncidentType WHERE code = 'SPILL_BROKEN_EQUIPMENT');
+    DECLARE @HistoryQueueTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-01');
+    DECLARE @HistorySpillTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-06');
+    DECLARE @WarningEvent uniqueidentifier = NEWID(), @CriticalEvent uniqueidentifier = NEWID();
+    DECLARE @FirstReport uniqueidentifier = NEWID(), @SecondReport uniqueidentifier = NEWID();
+    DECLARE @ClosedIncident uniqueidentifier = NEWID(), @DismissedIncident uniqueidentifier = NEWID();
+
+    INSERT dbo.Camera (camera_id, floor_id, code, name, status, health_status, created_at, updated_at)
+    VALUES (@HistoryCamera, @SupportFloorId, 'CAM-D1-HISTORY', N'DEMO History Source', 'INACTIVE', 'UNKNOWN', @DemoHistoryAt, @DemoHistoryAt);
+
+    INSERT dbo.OperationalEvent (event_id, camera_id, zone_id, metric_value, detected_at, metadata_json, status, created_at,
+                                 event_type_id, priority, last_observed_at, cleared_at, updated_at)
+    SELECT v.event_id, @HistoryCamera, @HistoryZone, v.metric_value, v.detected_at, N'{"demo":true}', 'CLEARED', v.detected_at,
+           @HistoryEventType, v.priority, DATEADD(minute, 5, v.detected_at), DATEADD(minute, 5, v.detected_at), DATEADD(minute, 5, v.detected_at)
+    FROM (VALUES (@WarningEvent, 3, @DemoHistoryAt, 'WARNING'),
+                 (@CriticalEvent, 5, DATEADD(minute, 20, @DemoHistoryAt), 'CRITICAL')) v(event_id, metric_value, detected_at, priority);
+
+    INSERT dbo.StaffReport (report_id, reported_by_user_id, zone_id, title, status, confirmed_at, classified_at,
+                            created_at, updated_at, location_description, incident_type_id, report_category)
+    SELECT v.report_id, @HistoryReporter, @HistoryZone, v.title, 'CONFIRMED', v.reported_at, v.reported_at,
+           v.reported_at, v.reported_at, v.location, @HistoryIncidentType, 'POTENTIAL_INCIDENT'
+    FROM (VALUES (@FirstReport, N'D1 History Spill H1', DATEADD(hour, 1, @DemoHistoryAt), N'End of rack H1'),
+                 (@SecondReport, N'D1 History Spill H2', DATEADD(hour, 2, @DemoHistoryAt), N'End of rack H2')) v(report_id, title, reported_at, location);
+
+    INSERT dbo.Incident (incident_id, incident_type_id, zone_id, reported_by_user_id, source_type, title,
+                         status, status_reason, closed_at, created_at, updated_at, staff_report_id)
+    SELECT v.incident_id, @HistoryIncidentType, @HistoryZone, @HistoryReporter, 'STAFF_REPORT', r.title,
+           v.status, v.reason, DATEADD(minute, 20, r.created_at), r.created_at, DATEADD(minute, 20, r.created_at), r.report_id
+    FROM (VALUES (@ClosedIncident, @FirstReport, 'CLOSED', NULL),
+                 (@DismissedIncident, @SecondReport, 'DISMISSED', N'D1 Analytics comparison fixture')) v(incident_id, report_id, status, reason)
+    JOIN dbo.StaffReport r ON r.report_id = v.report_id;
+
+    INSERT dbo.Task (incident_id, zone_id, title, priority, status, verified_at, created_at, updated_at,
+                     origin_type, event_id, rejection_count, task_type_id)
+    VALUES (NULL, @HistoryZone, N'D1 History Queue', 'HIGH', 'VERIFIED', DATEADD(minute, 25, @DemoHistoryAt),
+            DATEADD(minute, 20, @DemoHistoryAt), DATEADD(minute, 25, @DemoHistoryAt), 'OPERATIONAL_EVENT', @CriticalEvent, 0, @HistoryQueueTaskType),
+           (@ClosedIncident, @HistoryZone, N'D1 History Cleanup H1', 'HIGH', 'VERIFIED', DATEADD(minute, 80, @DemoHistoryAt),
+            DATEADD(hour, 1, @DemoHistoryAt), DATEADD(minute, 80, @DemoHistoryAt), 'INCIDENT', NULL, 0, @HistorySpillTaskType),
+           (@DismissedIncident, @HistoryZone, N'D1 History Cleanup H2', 'HIGH', 'CANCELLED', NULL,
+            DATEADD(hour, 2, @DemoHistoryAt), DATEADD(minute, 140, @DemoHistoryAt), 'INCIDENT', NULL, 0, @HistorySpillTaskType);
+
     COMMIT TRANSACTION;
+
+    SELECT DB_NAME() AS database_name, @DemoStart AS shift_start_vietnam, @DemoEnd AS shift_end_vietnam,
+           @DemoNextMonday AS first_swap_week, DATEADD(day, 7, @DemoNextMonday) AS second_swap_week,
+           DATEADD(day, 14, @DemoNextMonday) AS conflict_test_week,
+           @DemoHistoryDay AS analytics_date_vietnam, 'DEMO Analytics' AS analytics_zone,
+           2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks;
+
+    -- Copy the new test credentials privately. Passwords change on every reset.
+    SELECT role_name, email, demo_password FROM @DemoAccounts
+    ORDER BY CASE role_name WHEN 'ADMIN' THEN 1 WHEN 'OPERATOR' THEN 2 WHEN 'MANAGER' THEN 3 ELSE 4 END, code;
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
