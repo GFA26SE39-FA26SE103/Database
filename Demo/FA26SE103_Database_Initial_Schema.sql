@@ -1,7 +1,7 @@
 -- FA26SE103 schema reset. Run against the user database selected in your SQL client.
 -- WARNING: Deletes ALL user tables and their data in that database before recreating this schema.
 -- Recreates schema, reference catalogs/policies, and the Defense 1.1 demo dataset.
--- After success, the results show the demo dates and newly generated application passwords.
+-- After success, the results show the demo dates and fixed application logins for this demo.
 -- Camera streams, floor-plan uploads, and mobile push registration need the running application.
 -- Current Backend still expects legacy nullable columns/index names; checks below forbid their obsolete Incident paths.
 -- Run as one script in one SQL Server session. Verify the selected database before execution.
@@ -2616,12 +2616,19 @@ BEGIN TRY
     DECLARE @DemoLocal datetime2(3) = DATEADD(hour, 7, @DemoNow);
     DECLARE @MinuteAnchor datetime2(0) = '20000101';
     DECLARE @DemoStart datetime2(0) = DATEADD(minute, DATEDIFF(minute, @MinuteAnchor, @DemoLocal) + 10, @MinuteAnchor);
-    DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 4, @DemoStart);
+    DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 8, @DemoStart);
     DECLARE @DemoDay date = CONVERT(date, @DemoStart);
     DECLARE @DemoMonday date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoDay) % 7), @DemoDay);
     DECLARE @DemoNextMonday date = DATEADD(day, 7, @DemoMonday);
-    DECLARE @DemoHistoryDay date = DATEADD(day, -2, CONVERT(date, @DemoLocal));
+    -- The earliest peer-swap slot (Tuesday 08:00) needs more than 48 hours of lead time.
+    IF DATEADD(hour, 32, CONVERT(datetime2(0), @DemoNextMonday)) <= DATEADD(hour, 48, @DemoLocal)
+        SET @DemoNextMonday = DATEADD(day, 7, @DemoNextMonday);
+    DECLARE @DemoHistoryDay date = DATEADD(day, -2, @DemoDay);
     DECLARE @DemoHistoryAt datetime2(3) = DATEADD(hour, 3, CONVERT(datetime2(3), @DemoHistoryDay));
+    DECLARE @LateShiftEnd datetime2(0) = DATEADD(minute, 30, @DemoStart);
+    DECLARE @LateShiftStart datetime2(0) = DATEADD(hour, -4, @LateShiftEnd);
+    DECLARE @LateShiftDay date = CONVERT(date, @LateShiftStart);
+    DECLARE @LateShiftWeek date = DATEADD(day, -(DATEDIFF(day, '19000101', @LateShiftDay) % 7), @LateShiftDay);
     DECLARE @DemoStoreId uniqueidentifier = NEWID();
     DECLARE @RetailFloorId uniqueidentifier = NEWID();
     DECLARE @SupportFloorId uniqueidentifier = NEWID();
@@ -2629,54 +2636,103 @@ BEGIN TRY
     INSERT dbo.Supermarket (supermarket_id, code, name, address, status, created_at, updated_at)
     VALUES (@DemoStoreId, 'DEMO-MAIN', N'DEMO Defense Store', N'Defense 1.1 test location', 'ACTIVE', @DemoNow, @DemoNow);
 
-    -- Floor 90 is intentionally free for the create-floor scenario (DS-01a).
+    -- DS-01a has a branch that uses the existing First Floor. Floor 3 is free to exercise creation.
     INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, created_at, updated_at)
-    VALUES (@RetailFloorId, @DemoStoreId, 91, N'DEMO Retail', @DemoNow, @DemoNow),
-           (@SupportFloorId, @DemoStoreId, 92, N'DEMO Support', @DemoNow, @DemoNow);
+    VALUES (@RetailFloorId, @DemoStoreId, 1, N'First Floor', @DemoNow, @DemoNow),
+           (@SupportFloorId, @DemoStoreId, 2, N'Second Floor', @DemoNow, @DemoNow);
 
+    -- First Floor rectangles are normalized against images/floormap.jpg.
+    -- Section B uses the planned 5 m² fixture. Match the actual camera ROI to a measured 2 × 2.5 m area.
+    -- Section C starts with no area for the review/activation rejection cases.
     INSERT dbo.Zone (floor_id, code, name, zone_type, map_polygon, status, created_at, updated_at, color_hex, area_m2, min_staff)
-    VALUES
-        (@RetailFloorId, 'D1-CHECKOUT', N'DEMO Checkout', 'CHECKOUT', N'[{"X":0.12,"Y":0.20},{"X":0.40,"Y":0.20},{"X":0.40,"Y":0.55},{"X":0.12,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#3B82F6', NULL, 0),
-        (@RetailFloorId, 'D1-AISLE', N'DEMO Aisle', 'AISLES', N'[{"X":0.43,"Y":0.20},{"X":0.70,"Y":0.20},{"X":0.70,"Y":0.55},{"X":0.43,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#22C55E', NULL, 0),
-        (@RetailFloorId, 'D1-DENSITY', N'DEMO Density', 'AISLES', N'[{"X":0.18,"Y":0.60},{"X":0.43,"Y":0.60},{"X":0.43,"Y":0.80},{"X":0.18,"Y":0.80}]', 'ACTIVE', @DemoNow, @DemoNow, '#F59E0B', NULL, 0),
-        (@SupportFloorId, 'D1-SUPPORT', N'DEMO Support', 'AISLES', N'[{"X":0.12,"Y":0.20},{"X":0.33,"Y":0.20},{"X":0.33,"Y":0.55},{"X":0.12,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#8B5CF6', NULL, 0),
-        (@SupportFloorId, 'D1-ANALYTICS', N'DEMO Analytics', 'AISLES', N'[{"X":0.36,"Y":0.20},{"X":0.58,"Y":0.20},{"X":0.58,"Y":0.55},{"X":0.36,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#06B6D4', NULL, 0),
-        (@SupportFloorId, 'D1-EMPTY', N'DEMO Empty', 'AISLES', N'[{"X":0.61,"Y":0.20},{"X":0.84,"Y":0.20},{"X":0.84,"Y":0.55},{"X":0.61,"Y":0.55}]', 'ACTIVE', @DemoNow, @DemoNow, '#64748B', NULL, 0);
+    SELECT z.floor_id, z.code, z.name, z.zone_type,
+           (SELECT p.x AS [X], p.y AS [Y]
+            FROM (VALUES (1, z.left_x, z.top_y), (2, z.right_x, z.top_y),
+                         (3, z.right_x, z.bottom_y), (4, z.left_x, z.bottom_y)) p(ordinal, x, y)
+            ORDER BY p.ordinal FOR JSON PATH),
+           'ACTIVE', @DemoNow, @DemoNow, z.color, z.area_m2, 0
+    FROM (VALUES
+        (@RetailFloorId, 'D1-CHECKOUT', N'Checkout Area', 'CHECKOUT', '#3B82F6', 0.360, 0.600, 0.710, 0.845, NULL),
+        (@RetailFloorId, 'D1-AISLE', N'Household Aisle', 'AISLES', '#22C55E', 0.440, 0.190, 0.510, 0.555, NULL),
+        (@RetailFloorId, 'D1-DENSITY', N'Household Aisle - Section B', 'AISLES', '#F59E0B', 0.515, 0.330, 0.570, 0.555, 5.00),
+        (@RetailFloorId, 'D1-DENSITY-C', N'Household Aisle - Section C', 'AISLES', '#EAB308', 0.385, 0.330, 0.435, 0.555, NULL),
+        (@RetailFloorId, 'D1-ENTRANCE', N'Store Entrance', 'ENTRANCE', '#14B8A6', 0.430, 0.885, 0.552, 0.970, NULL),
+        (@RetailFloorId, 'D1-EXIT', N'Customer Exit', 'ENTRANCE', '#64748B', 0.598, 0.885, 0.692, 0.970, NULL),
+        (@RetailFloorId, 'D1-BEVERAGES', N'Beverage Aisle', 'AISLES', '#0EA5E9', 0.202, 0.190, 0.272, 0.554, NULL),
+        (@RetailFloorId, 'D1-SNACKS', N'Snack Aisle', 'AISLES', '#F97316', 0.313, 0.190, 0.382, 0.554, NULL),
+        (@RetailFloorId, 'D1-CARE', N'Personal Care', 'AISLES', '#EC4899', 0.573, 0.190, 0.636, 0.554, NULL),
+        (@RetailFloorId, 'D1-DAIRY', N'Dairy & Refrigerated', 'FRESH_FOOD', '#06B6D4', 0.121, 0.070, 0.558, 0.170, NULL),
+        (@RetailFloorId, 'D1-FROZEN', N'Frozen Foods', 'FRESH_FOOD', '#6366F1', 0.660, 0.066, 0.849, 0.164, NULL),
+        (@RetailFloorId, 'D1-PRODUCE', N'Fresh Produce', 'FRESH_FOOD', '#84CC16', 0.050, 0.126, 0.119, 0.598, NULL),
+        (@RetailFloorId, 'D1-BAKERY', N'Bakery', 'FRESH_FOOD', '#B45309', 0.052, 0.665, 0.199, 0.828, NULL),
+        (@RetailFloorId, 'D1-STORAGE', N'Stockroom', 'AISLES', '#78716C', 0.865, 0.028, 0.981, 0.190, NULL),
+        (@SupportFloorId, 'D1-SUPPORT', N'Maintenance Room', 'AISLES', '#8B5CF6', 0.120, 0.200, 0.410, 0.550, NULL),
+        (@SupportFloorId, 'D1-BREAK', N'Staff Break Room', 'AISLES', '#64748B', 0.450, 0.200, 0.800, 0.550, NULL)
+    ) z(floor_id, code, name, zone_type, color, left_x, top_y, right_x, bottom_y, area_m2);
 
-    DECLARE @DemoCheckoutId uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-CHECKOUT');
-    DECLARE @DemoAisleId uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-AISLE');
+    -- Store each pair in both directions, as the zone-adjacency API does.
     INSERT dbo.ZoneAdjacency (zone_id, adjacent_zone_id, created_at)
-    VALUES (@DemoCheckoutId, @DemoAisleId, @DemoNow), (@DemoAisleId, @DemoCheckoutId, @DemoNow);
+    SELECT direction.zone_id, direction.adjacent_zone_id, @DemoNow
+    FROM (VALUES
+        ('D1-CHECKOUT', 'D1-AISLE'), ('D1-CHECKOUT', 'D1-ENTRANCE'), ('D1-CHECKOUT', 'D1-EXIT'),
+        ('D1-CHECKOUT', 'D1-BAKERY'), ('D1-ENTRANCE', 'D1-BAKERY'),
+        ('D1-AISLE', 'D1-DENSITY'), ('D1-AISLE', 'D1-DENSITY-C'), ('D1-AISLE', 'D1-DAIRY'),
+        ('D1-DENSITY', 'D1-CARE'), ('D1-DENSITY-C', 'D1-SNACKS'),
+        ('D1-SNACKS', 'D1-BEVERAGES'), ('D1-BEVERAGES', 'D1-PRODUCE'),
+        ('D1-PRODUCE', 'D1-BAKERY'), ('D1-BEVERAGES', 'D1-DAIRY'),
+        ('D1-DAIRY', 'D1-FROZEN'), ('D1-FROZEN', 'D1-STORAGE'),
+        ('D1-SUPPORT', 'D1-BREAK')
+    ) pair(left_code, right_code)
+    JOIN dbo.Zone a ON a.code = pair.left_code
+    JOIN dbo.Zone b ON b.code = pair.right_code AND b.floor_id = a.floor_id
+    CROSS APPLY (VALUES (a.zone_id, b.zone_id), (b.zone_id, a.zone_id)) direction(zone_id, adjacent_zone_id);
+    IF @@ROWCOUNT <> 34 THROW 51240, 'Expected 17 bidirectional demo adjacency pairs.', 1;
+
+    -- The plan refers to numbered counters. Enable monitoring only after real camera mappings are ready.
+    INSERT dbo.CheckoutCounter (zone_id, code, name, is_enabled, created_at, updated_at)
+    SELECT z.zone_id, c.code, c.name, 0, @DemoNow, @DemoNow
+    FROM dbo.Zone z
+    CROSS JOIN (VALUES ('COUNTER-01', N'Counter 1'), ('COUNTER-02', N'Counter 2'),
+                       ('COUNTER-03', N'Counter 3'), ('COUNTER-04', N'Counter 4')) c(code, name)
+    WHERE z.code = 'D1-CHECKOUT';
 
     DECLARE @DemoAccounts table (
         code nvarchar(50) PRIMARY KEY, email nvarchar(255) NOT NULL UNIQUE, full_name nvarchar(150) NOT NULL,
-        role_name nvarchar(50) NOT NULL, specialty_code nvarchar(100) NULL, demo_password varchar(36) NULL,
-        password_hash nvarchar(500) NULL
+        role_name nvarchar(50) NOT NULL, account_number int NOT NULL, specialty_code nvarchar(100) NULL,
+        demo_password varchar(36) NOT NULL, password_hash nvarchar(500) NULL
     );
-    INSERT @DemoAccounts (code, email, full_name, role_name, specialty_code)
-    VALUES ('D1-ADMIN', 'qa.admin@defense.test', N'QA Admin', 'ADMIN', NULL),
-           ('D1-OPERATOR-A', 'qa.operator@defense.test', N'QA Operator A', 'OPERATOR', NULL),
-           ('D1-OPERATOR-B', 'qa.operator.b@defense.test', N'QA Operator B', 'OPERATOR', NULL),
-           ('D1-MANAGER', 'qa.manager@defense.test', N'QA Manager', 'MANAGER', NULL);
-    INSERT @DemoAccounts (code, email, full_name, role_name, specialty_code)
-    SELECT CONCAT('D1-', g.prefix, '-', s.suffix), CONCAT('qa.', LOWER(g.prefix), '.', LOWER(s.suffix), '@defense.test'),
-           CONCAT(N'QA ', g.display_name, N' ', s.suffix), 'STAFF', g.specialty_code
-    FROM (VALUES ('CASHIER', N'Cashier', 'SPC-01', 4), ('FLOOR', N'Floor Staff', 'SPC-02', 3),
-                 ('CLEANER', N'Cleaner', 'SPC-03', 3), ('SECURITY', N'Security Guard', 'SPC-04', 2),
-                 ('ELECTRICIAN', N'Electrician', 'SPC-05', 2), ('PLUMBER', N'Plumber', 'SPC-06', 1),
-                 ('TECHNICIAN', N'Technician', 'SPC-07', 1)) g(prefix, display_name, specialty_code, staff_count)
-    CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4)) s(suffix, number)
-    WHERE s.number <= g.staff_count;
+    INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
+    VALUES ('D1-ADMIN', 'admin@gmail.com', N'QA Admin', 'ADMIN', 0, NULL, 'admin123@'),
+           ('D1-OPERATOR-A', 'operator@gmail.com', N'QA Operator A', 'OPERATOR', 0, NULL, 'oper123@'),
+           ('D1-OPERATOR-B', 'operator1@gmail.com', N'QA Operator B', 'OPERATOR', 1, NULL, 'oper123@'),
+           ('D1-MANAGER', 'manager@gmail.com', N'QA Manager A', 'MANAGER', 0, NULL, 'manager123@'),
+           ('D1-MANAGER-B', 'manager1@gmail.com', N'QA Manager B', 'MANAGER', 1, NULL, 'manager123@');
+
+    -- Assign continuous email numbers in specialty order. Existing codes keep the demo roster intact.
+    WITH DemoStaff AS (
+        SELECT g.prefix, g.display_name, g.specialty_code, s.suffix,
+               CONVERT(int, ROW_NUMBER() OVER (ORDER BY g.specialty_code, s.number) - 1) AS account_number
+        FROM (VALUES ('CASHIER', N'Cashier', 'SPC-01', 8), ('FLOOR', N'Floor Staff', 'SPC-02', 6),
+                     ('CLEANER', N'Cleaner', 'SPC-03', 6), ('SECURITY', N'Security Guard', 'SPC-04', 4),
+                     ('ELECTRICIAN', N'Electrician', 'SPC-05', 4), ('PLUMBER', N'Plumber', 'SPC-06', 2),
+                     ('TECHNICIAN', N'Technician', 'SPC-07', 2)) g(prefix, display_name, specialty_code, staff_count)
+        CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
+                           ('E', 5), ('F', 6), ('G', 7), ('H', 8)) s(suffix, number)
+        WHERE s.number <= g.staff_count
+    )
+    INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
+    SELECT CONCAT('D1-', prefix, '-', suffix), CONCAT('staff', NULLIF(account_number, 0), '@gmail.com'),
+           CONCAT(N'QA ', display_name, N' ', suffix), 'STAFF', account_number, specialty_code, 'staff123@'
+    FROM DemoStaff;
 
     -- ASP.NET Identity V3 password format used by Back-End PasswordService.
-    -- PBKDF2-HMAC-SHA512, 100,000 rounds, 16-byte salt, first 32 bytes of block 1.
-    DECLARE @AccountCode nvarchar(50);
-    DECLARE demo_accounts CURSOR LOCAL FAST_FORWARD FOR SELECT code FROM @DemoAccounts ORDER BY code;
+    -- PBKDF2-HMAC-SHA512, 100,000 rounds, fresh 16-byte salt per account, first 32 bytes of block 1.
+    DECLARE @AccountCode nvarchar(50), @Password varchar(36);
+    DECLARE demo_accounts CURSOR LOCAL FAST_FORWARD FOR SELECT code, demo_password FROM @DemoAccounts ORDER BY code;
     OPEN demo_accounts;
-    FETCH NEXT FROM demo_accounts INTO @AccountCode;
+    FETCH NEXT FROM demo_accounts INTO @AccountCode, @Password;
     WHILE @@FETCH_STATUS = 0
     BEGIN
-        DECLARE @Password varchar(36) = CONVERT(varchar(36), CRYPT_GEN_RANDOM(18), 2);
         DECLARE @Salt binary(16) = CRYPT_GEN_RANDOM(16);
         DECLARE @PasswordBytes varbinary(36) = CONVERT(varbinary(36), @Password);
         DECLARE @InnerPad varbinary(128) = 0x, @OuterPad varbinary(128) = 0x;
@@ -2707,10 +2763,9 @@ BEGIN TRY
         DECLARE @IdentityV3 binary(61) = 0x0100000002000186A000000010 + @Salt
             + CONVERT(binary(8), @Part1) + CONVERT(binary(8), @Part2) + CONVERT(binary(8), @Part3) + CONVERT(binary(8), @Part4);
         UPDATE @DemoAccounts
-        SET demo_password = @Password,
-            password_hash = CAST(N'' AS xml).value('xs:base64Binary(sql:variable("@IdentityV3"))', 'nvarchar(500)')
+        SET password_hash = CAST(N'' AS xml).value('xs:base64Binary(sql:variable("@IdentityV3"))', 'nvarchar(500)')
         WHERE code = @AccountCode;
-        FETCH NEXT FROM demo_accounts INTO @AccountCode;
+        FETCH NEXT FROM demo_accounts INTO @AccountCode, @Password;
     END;
     CLOSE demo_accounts;
     DEALLOCATE demo_accounts;
@@ -2720,15 +2775,15 @@ BEGIN TRY
     FROM @DemoAccounts a JOIN dbo.Role r ON r.name = a.role_name
     LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
-    IF @@ROWCOUNT <> 20 THROW 51235, 'Expected 20 Defense demo accounts.', 1;
+    IF @@ROWCOUNT <> 37 THROW 51235, 'Expected 37 Defense demo accounts.', 1;
 
     -- Review and activate these drafts after installing and testing the actual camera ROIs.
     DECLARE @DemoAdminId uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-ADMIN');
     DECLARE @QueueConfig uniqueidentifier = NEWID(), @DensityConfig uniqueidentifier = NEWID();
     INSERT dbo.MonitoringConfiguration (config_id, zone_id, name, confidence_threshold, status, created_by_user_id, created_at, updated_at)
     SELECT v.config_id, z.zone_id, v.name, 0.50, 'DRAFT', @DemoAdminId, @DemoNow, @DemoNow
-    FROM (VALUES (@QueueConfig, 'D1-CHECKOUT', N'D1 Long Queue'),
-                 (@DensityConfig, 'D1-DENSITY', N'D1 Crowd Density')) v(config_id, zone_code, name)
+    FROM (VALUES (@QueueConfig, 'D1-CHECKOUT', N'Checkout Queue Monitoring'),
+                 (@DensityConfig, 'D1-DENSITY', N'Household Aisle Crowd Monitoring')) v(config_id, zone_code, name)
     JOIN dbo.Zone z ON z.code = v.zone_code;
 
     INSERT dbo.MonitoringRule (config_id, event_type_id, outcome_type, warning_threshold, critical_threshold,
@@ -2742,16 +2797,18 @@ BEGIN TRY
     IF @@ROWCOUNT <> 2 THROW 51239, 'Expected two Defense demo monitoring rules.', 1;
 
     DECLARE @LiveShift uniqueidentifier = NEWID();
+    DECLARE @LateShift uniqueidentifier = NEWID();
     DECLARE @SwapShift uniqueidentifier = NEWID();
     DECLARE @SecondSwapShift uniqueidentifier = NEWID();
     DECLARE @ConflictMorning uniqueidentifier = NEWID();
     DECLARE @ConflictAfternoon uniqueidentifier = NEWID();
     INSERT dbo.Shift (shift_id, supermarket_id, name, start_time, end_time, status, created_at, updated_at, week_start)
-    VALUES (@LiveShift, @DemoStoreId, N'D1 Test', CONVERT(time(0), @DemoStart), CONVERT(time(0), @DemoEnd), 'ACTIVE', @DemoNow, @DemoNow, @DemoMonday),
-           (@SwapShift, @DemoStoreId, N'D1 Morning', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, @DemoNextMonday),
-           (@SecondSwapShift, @DemoStoreId, N'D1 Morning', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 7, @DemoNextMonday)),
-           (@ConflictMorning, @DemoStoreId, N'D1 Morning', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 14, @DemoNextMonday)),
-           (@ConflictAfternoon, @DemoStoreId, N'D1 Afternoon', '12:00', '20:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 14, @DemoNextMonday));
+    VALUES (@LiveShift, @DemoStoreId, N'Demo Operations Shift', CONVERT(time(0), @DemoStart), CONVERT(time(0), @DemoEnd), 'ACTIVE', @DemoNow, @DemoNow, @DemoMonday),
+           (@LateShift, @DemoStoreId, N'Maintenance Closing Shift', CONVERT(time(0), @LateShiftStart), CONVERT(time(0), @LateShiftEnd), 'ACTIVE', @DemoNow, @DemoNow, @LateShiftWeek),
+           (@SwapShift, @DemoStoreId, N'Morning Shift', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, @DemoNextMonday),
+           (@SecondSwapShift, @DemoStoreId, N'Morning Shift', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 7, @DemoNextMonday)),
+           (@ConflictMorning, @DemoStoreId, N'Morning Shift', '08:00', '16:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 14, @DemoNextMonday)),
+           (@ConflictAfternoon, @DemoStoreId, N'Afternoon Shift', '12:00', '20:00', 'ACTIVE', @DemoNow, @DemoNow, DATEADD(day, 14, @DemoNextMonday));
 
     DECLARE @DemoSlots table (
         assignment_id uniqueidentifier DEFAULT NEWID(), code nvarchar(50), shift_id uniqueidentifier,
@@ -2763,6 +2820,7 @@ BEGIN TRY
            ('D1-CLEANER-A', @LiveShift, @DemoDay, 'D1-AISLE'), ('D1-CLEANER-B', @LiveShift, @DemoDay, 'D1-AISLE'),
            ('D1-FLOOR-A', @LiveShift, @DemoDay, 'D1-DENSITY'), ('D1-SECURITY-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
            ('D1-ELECTRICIAN-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
+           ('D1-CLEANER-C', @LateShift, @LateShiftDay, 'D1-SUPPORT'),
            ('D1-CASHIER-A', @SwapShift, DATEADD(day, 1, @DemoNextMonday), 'D1-CHECKOUT'),
            ('D1-CASHIER-B', @SwapShift, DATEADD(day, 2, @DemoNextMonday), 'D1-CHECKOUT'),
            ('D1-CASHIER-A', @SwapShift, DATEADD(day, 3, @DemoNextMonday), 'D1-CHECKOUT'),
@@ -2779,12 +2837,12 @@ BEGIN TRY
     INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, created_at, updated_at)
     SELECT s.assignment_id, u.user_id, s.shift_id, s.work_date, s.status, @DemoNow, @DemoNow
     FROM @DemoSlots s JOIN dbo.UserAccount u ON u.code = s.code;
-    IF @@ROWCOUNT <> 18 THROW 51236, 'Expected 18 Defense demo shift assignments.', 1;
+    IF @@ROWCOUNT <> 19 THROW 51236, 'Expected 19 Defense demo shift assignments.', 1;
 
     INSERT dbo.StaffZoneAssignment (shift_assignment_id, zone_id, status, assigned_at)
     SELECT s.assignment_id, z.zone_id, 'ACTIVE', @DemoNow
     FROM @DemoSlots s JOIN dbo.Zone z ON z.code = s.zone_code;
-    IF @@ROWCOUNT <> 18 THROW 51237, 'Expected 18 Defense demo zone assignments.', 1;
+    IF @@ROWCOUNT <> 19 THROW 51237, 'Expected 19 Defense demo zone assignments.', 1;
 
     -- An existing Manager-help request for the DS-04b duplicate request check.
     INSERT dbo.ShiftSwapRequest (request_type, requested_by_user_id, requester_shift_assignment_id,
@@ -2795,34 +2853,39 @@ BEGIN TRY
     WHERE a.shift_id = @ConflictMorning AND a.work_date = DATEADD(day, 17, @DemoNextMonday) AND u.code = 'D1-CASHIER-A';
     IF @@ROWCOUNT <> 1 THROW 51238, 'Expected one Defense demo pending cover request.', 1;
 
-    -- DS-05a history is isolated on Floor 92. Its camera has no stream and runs no monitoring.
+    -- DS-05a uses Household Aisle over T-2 through T-1. The history camera has no active stream.
     DECLARE @HistoryCamera uniqueidentifier = NEWID();
-    DECLARE @HistoryZone uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-ANALYTICS');
+    DECLARE @HistoryZone uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-AISLE');
     DECLARE @HistoryReporter uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-CLEANER-A');
-    DECLARE @HistoryEventType uniqueidentifier = (SELECT event_type_id FROM dbo.OperationalEventType WHERE code = 'LONG_QUEUE');
+    DECLARE @HistoryFloorStaff uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-FLOOR-A');
+    DECLARE @HistoryOperator uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-OPERATOR-A');
+    DECLARE @HistoryEventType uniqueidentifier = (SELECT event_type_id FROM dbo.OperationalEventType WHERE code = 'CONGESTION');
     DECLARE @HistoryIncidentType uniqueidentifier = (SELECT incident_type_id FROM dbo.IncidentType WHERE code = 'SPILL_BROKEN_EQUIPMENT');
-    DECLARE @HistoryQueueTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-01');
+    DECLARE @HistoryFlowTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-03');
     DECLARE @HistorySpillTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-06');
     DECLARE @WarningEvent uniqueidentifier = NEWID(), @CriticalEvent uniqueidentifier = NEWID();
     DECLARE @FirstReport uniqueidentifier = NEWID(), @SecondReport uniqueidentifier = NEWID();
     DECLARE @ClosedIncident uniqueidentifier = NEWID(), @DismissedIncident uniqueidentifier = NEWID();
+    DECLARE @HistorySecondDayAt datetime2(3) = DATEADD(day, 1, @DemoHistoryAt);
+    DECLARE @A1Report uniqueidentifier = NEWID(), @A1Incident uniqueidentifier = NEWID();
+    DECLARE @A1Reporter uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-CLEANER-B');
 
     INSERT dbo.Camera (camera_id, floor_id, code, name, status, health_status, created_at, updated_at)
-    VALUES (@HistoryCamera, @SupportFloorId, 'CAM-D1-HISTORY', N'DEMO History Source', 'INACTIVE', 'UNKNOWN', @DemoHistoryAt, @DemoHistoryAt);
+    VALUES (@HistoryCamera, @RetailFloorId, 'CAM-D1-HISTORY', N'Household Aisle Archive', 'INACTIVE', 'UNKNOWN', @DemoHistoryAt, @DemoHistoryAt);
 
     INSERT dbo.OperationalEvent (event_id, camera_id, zone_id, metric_value, detected_at, metadata_json, status, created_at,
                                  event_type_id, priority, last_observed_at, cleared_at, updated_at)
     SELECT v.event_id, @HistoryCamera, @HistoryZone, v.metric_value, v.detected_at, N'{"demo":true}', 'CLEARED', v.detected_at,
            @HistoryEventType, v.priority, DATEADD(minute, 5, v.detected_at), DATEADD(minute, 5, v.detected_at), DATEADD(minute, 5, v.detected_at)
     FROM (VALUES (@WarningEvent, 3, @DemoHistoryAt, 'WARNING'),
-                 (@CriticalEvent, 5, DATEADD(minute, 20, @DemoHistoryAt), 'CRITICAL')) v(event_id, metric_value, detected_at, priority);
+                 (@CriticalEvent, 5, @HistorySecondDayAt, 'CRITICAL')) v(event_id, metric_value, detected_at, priority);
 
     INSERT dbo.StaffReport (report_id, reported_by_user_id, zone_id, title, status, confirmed_at, classified_at,
                             created_at, updated_at, location_description, incident_type_id, report_category)
     SELECT v.report_id, @HistoryReporter, @HistoryZone, v.title, 'CONFIRMED', v.reported_at, v.reported_at,
            v.reported_at, v.reported_at, v.location, @HistoryIncidentType, 'POTENTIAL_INCIDENT'
-    FROM (VALUES (@FirstReport, N'D1 History Spill H1', DATEADD(hour, 1, @DemoHistoryAt), N'End of rack H1'),
-                 (@SecondReport, N'D1 History Spill H2', DATEADD(hour, 2, @DemoHistoryAt), N'End of rack H2')) v(report_id, title, reported_at, location);
+    FROM (VALUES (@FirstReport, N'Spill Near Shelf H1', DATEADD(hour, 1, @DemoHistoryAt), N'End of rack H1'),
+                 (@SecondReport, N'Spill Near Shelf H2', DATEADD(hour, 2, @HistorySecondDayAt), N'End of rack H2')) v(report_id, title, reported_at, location);
 
     INSERT dbo.Incident (incident_id, incident_type_id, zone_id, reported_by_user_id, source_type, title,
                          status, status_reason, closed_at, created_at, updated_at, staff_report_id)
@@ -2832,26 +2895,51 @@ BEGIN TRY
                  (@DismissedIncident, @SecondReport, 'DISMISSED', N'D1 Analytics comparison fixture')) v(incident_id, report_id, status, reason)
     JOIN dbo.StaffReport r ON r.report_id = v.report_id;
 
-    INSERT dbo.Task (incident_id, zone_id, title, priority, status, verified_at, created_at, updated_at,
-                     origin_type, event_id, rejection_count, task_type_id)
-    VALUES (NULL, @HistoryZone, N'D1 History Queue', 'HIGH', 'VERIFIED', DATEADD(minute, 25, @DemoHistoryAt),
-            DATEADD(minute, 20, @DemoHistoryAt), DATEADD(minute, 25, @DemoHistoryAt), 'OPERATIONAL_EVENT', @CriticalEvent, 0, @HistoryQueueTaskType),
-           (@ClosedIncident, @HistoryZone, N'D1 History Cleanup H1', 'HIGH', 'VERIFIED', DATEADD(minute, 80, @DemoHistoryAt),
-            DATEADD(hour, 1, @DemoHistoryAt), DATEADD(minute, 80, @DemoHistoryAt), 'INCIDENT', NULL, 0, @HistorySpillTaskType),
-           (@DismissedIncident, @HistoryZone, N'D1 History Cleanup H2', 'HIGH', 'CANCELLED', NULL,
-            DATEADD(hour, 2, @DemoHistoryAt), DATEADD(minute, 140, @DemoHistoryAt), 'INCIDENT', NULL, 0, @HistorySpillTaskType);
+    INSERT dbo.Task (incident_id, zone_id, title, priority, status, current_assignee_user_id, verification_mode,
+                     verified_by_user_id, verified_at, created_at, updated_at, origin_type, event_id, rejection_count, task_type_id)
+    VALUES (NULL, @HistoryZone, N'Redirect Customers in Household Aisle', 'CRITICAL', 'VERIFIED', @HistoryFloorStaff, 'MANUAL',
+            @HistoryOperator, DATEADD(minute, 5, @HistorySecondDayAt), @HistorySecondDayAt, DATEADD(minute, 5, @HistorySecondDayAt),
+            'OPERATIONAL_EVENT', @CriticalEvent, 0, @HistoryFlowTaskType),
+           (@ClosedIncident, @HistoryZone, N'Clean Spill Near Shelf H1', 'HIGH', 'VERIFIED', @HistoryReporter, 'MANUAL',
+            @HistoryOperator, DATEADD(minute, 80, @DemoHistoryAt), DATEADD(hour, 1, @DemoHistoryAt), DATEADD(minute, 80, @DemoHistoryAt),
+            'INCIDENT', NULL, 0, @HistorySpillTaskType),
+           (@DismissedIncident, @HistoryZone, N'Clean Spill Near Shelf H2', 'HIGH', 'CANCELLED', NULL, 'MANUAL',
+            NULL, NULL, DATEADD(hour, 2, @HistorySecondDayAt), DATEADD(minute, 140, @HistorySecondDayAt),
+            'INCIDENT', NULL, 0, @HistorySpillTaskType);
+
+    -- DS-02b finds this open Incident by Zone and type. The tester uploads the new report photo in Mobile.
+    -- A reset just before midnight can schedule T on the next day. Keep A1 out of the T-1 report.
+    DECLARE @DemoDayStartUtc datetime2(3) = DATEADD(hour, -7, CONVERT(datetime2(3), @DemoDay));
+    DECLARE @A1ReportedAt datetime2(3) = CASE WHEN @DemoNow < @DemoDayStartUtc THEN @DemoDayStartUtc ELSE @DemoNow END;
+    INSERT dbo.StaffReport (report_id, reported_by_user_id, zone_id, title, description, original_input_json, status, confirmed_at,
+                            classified_at, created_at, updated_at, location_description, incident_type_id, report_category)
+    VALUES (@A1Report, @A1Reporter, @HistoryZone, N'Spill Near Shelf A1',
+            N'Water was found on the floor near shelf A1 in Household Aisle.', N'{"confirmedTaskTypeCodes":["TT-06"]}',
+            'CONFIRMED', @A1ReportedAt, @A1ReportedAt, @A1ReportedAt, @A1ReportedAt, N'Near shelf A1', @HistoryIncidentType, 'POTENTIAL_INCIDENT');
+    INSERT dbo.Incident (incident_id, incident_type_id, zone_id, reported_by_user_id, source_type, title,
+                         description, status, created_at, updated_at, staff_report_id)
+    SELECT @A1Incident, incident_type_id, zone_id, reported_by_user_id, 'STAFF_REPORT', title,
+           description, 'DETECTED', @A1ReportedAt, @A1ReportedAt, report_id
+    FROM dbo.StaffReport WHERE report_id = @A1Report;
 
     COMMIT TRANSACTION;
 
-    SELECT DB_NAME() AS database_name, @DemoStart AS shift_start_vietnam, @DemoEnd AS shift_end_vietnam,
+    SELECT DB_NAME() AS database_name, @DemoDay AS demo_date_vietnam,
+           @DemoStart AS shift_start_vietnam, @DemoEnd AS shift_end_vietnam,
+           @LateShiftEnd AS maintenance_shift_end_vietnam, DATEADD(minute, -2, @LateShiftEnd) AS test_handle_later_at_vietnam,
            @DemoNextMonday AS first_swap_week, DATEADD(day, 7, @DemoNextMonday) AS second_swap_week,
-           DATEADD(day, 14, @DemoNextMonday) AS conflict_test_week,
-           @DemoHistoryDay AS analytics_date_vietnam, 'DEMO Analytics' AS analytics_zone,
+           DATEADD(day, 14, @DemoNextMonday) AS conflict_test_week, DATEADD(day, 21, @DemoNextMonday) AS empty_publish_week,
+           @DemoHistoryDay AS analytics_from, DATEADD(day, 1, @DemoHistoryDay) AS analytics_to, 'Household Aisle' AS analytics_zone,
+           DATEADD(day, -30, @DemoDay) AS empty_analytics_from, DATEADD(day, -29, @DemoDay) AS empty_analytics_to,
            2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks;
 
-    -- Copy the new test credentials privately. Passwords change on every reset.
-    SELECT role_name, email, demo_password FROM @DemoAccounts
-    ORDER BY CASE role_name WHEN 'ADMIN' THEN 1 WHEN 'OPERATOR' THEN 2 WHEN 'MANAGER' THEN 3 ELSE 4 END, code;
+    SELECT @A1Incident AS a1_open_incident_id, @WarningEvent AS analytics_warning_event_id, @CriticalEvent AS analytics_critical_event_id,
+           @ClosedIncident AS analytics_closed_incident_id, @DismissedIncident AS analytics_dismissed_incident_id,
+           (SELECT task_id FROM dbo.Task WHERE incident_id = @DismissedIncident) AS task_from_dismissed_incident_id;
+
+    -- The demo login password is fixed by role. Only salted hashes are written to dbo.UserAccount.
+    SELECT role_name, email, demo_password, full_name, specialty_code FROM @DemoAccounts
+    ORDER BY CASE role_name WHEN 'ADMIN' THEN 1 WHEN 'OPERATOR' THEN 2 WHEN 'STAFF' THEN 3 ELSE 4 END, account_number;
 END TRY
 BEGIN CATCH
     IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
