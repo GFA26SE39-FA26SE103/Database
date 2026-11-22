@@ -2634,64 +2634,92 @@ BEGIN TRY
     DECLARE @LateShiftDay date = CONVERT(date, @LateShiftStart);
     DECLARE @LateShiftWeek date = DATEADD(day, -(DATEDIFF(day, '19000101', @LateShiftDay) % 7), @LateShiftDay);
     DECLARE @DemoStoreId uniqueidentifier = NEWID();
-    DECLARE @RetailFloorId uniqueidentifier = NEWID();
-    DECLARE @SupportFloorId uniqueidentifier = NEWID();
+    -- Preserve the floor IDs used by the uploaded map URLs and by storage ownership checks.
+    -- These authenticated Main API URLs reference the uploaded Cloudinary floor plans.
+    DECLARE @RetailFloorId uniqueidentifier = 'ae4e2bca-d3e9-45a2-be17-07e3d1d36ac8';
+    DECLARE @SupportFloorId uniqueidentifier = '76fe662d-9209-4c08-a1f4-7dc4d4be8728';
 
     INSERT dbo.Supermarket (supermarket_id, code, name, address, status, created_at, updated_at)
     VALUES (@DemoStoreId, 'DEMO-MAIN', N'Riverside Supermarket', N'Riverside district', 'ACTIVE', @DemoNow, @DemoNow);
 
-    -- DS-01a has a branch that uses the existing First Floor. Floor 3 is free to exercise creation.
-    INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, created_at, updated_at)
-    VALUES (@RetailFloorId, @DemoStoreId, 1, N'First Floor', @DemoNow, @DemoNow),
-           (@SupportFloorId, @DemoStoreId, 2, N'Second Floor', @DemoNow, @DemoNow);
+    INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, map_asset_url, map_width, map_height, created_at, updated_at)
+    VALUES (@RetailFloorId, @DemoStoreId, 1, N'First Floor',
+            N'https://supermarket-api.kitsuracloud.com/api/floors/ae4e2bca-d3e9-45a2-be17-07e3d1d36ac8/map?v=cld1%3Av5ydvdcv%3Aae4e2bcad3e945a2be1707e3d1d36ac8%3Ae8474578dbf9c7627857593db45fbd70%3Ajpg', NULL, NULL, @DemoNow, @DemoNow),
+           (@SupportFloorId, @DemoStoreId, 3, N'Service Floor',
+            N'https://supermarket-api.kitsuracloud.com/api/floors/76fe662d-9209-4c08-a1f4-7dc4d4be8728/map?v=cld1%3Av5ydvdcv%3A76fe662d92094c08a1f47dc4d4be8728%3A8107ce34e9d9ebd1710d2da92f937815%3Apng', 1573, 1000, @DemoNow, @DemoNow);
+    IF @@ROWCOUNT <> 2 THROW 51242, 'Expected two demo floors with their uploaded maps.', 1;
 
-    -- First Floor rectangles are normalized against images/floormap.jpg.
-    -- Section B uses the planned 5 m² fixture. Match the actual camera ROI to a measured 2 × 2.5 m area.
-    -- Section C starts with no area for the review/activation rejection cases.
-    INSERT dbo.Zone (floor_id, code, name, zone_type, map_polygon, status, created_at, updated_at, color_hex, area_m2, min_staff)
-    SELECT z.floor_id, z.code, z.name, z.zone_type,
+    -- Demo layout captured from Main. Rectangle bounds use normalized map coordinates.
+    INSERT dbo.Zone (zone_id, floor_id, code, name, zone_type, map_polygon, status, created_at, updated_at, color_hex, area_m2, min_staff)
+    SELECT z.zone_id, z.floor_id, z.code, z.name, z.zone_type,
            (SELECT p.x AS [X], p.y AS [Y]
             FROM (VALUES (1, z.left_x, z.top_y), (2, z.right_x, z.top_y),
                          (3, z.right_x, z.bottom_y), (4, z.left_x, z.bottom_y)) p(ordinal, x, y)
             ORDER BY p.ordinal FOR JSON PATH),
-           'ACTIVE', @DemoNow, @DemoNow, z.color, z.area_m2, 0
+           z.status, @DemoNow, @DemoNow, z.color, z.area_m2, z.min_staff
     FROM (VALUES
-        (@RetailFloorId, 'D1-CHECKOUT-1', N'Checkout 1', 'CHECKOUT', '#3B82F6', 0.360, 0.600, 0.470, 0.845, NULL),
-        (@RetailFloorId, 'D1-CHECKOUT-2', N'Checkout 2', 'CHECKOUT', '#2563EB', 0.480, 0.600, 0.590, 0.845, NULL),
-        (@RetailFloorId, 'D1-AISLE', N'Household Aisle', 'AISLES', '#22C55E', 0.440, 0.190, 0.510, 0.555, NULL),
-        (@RetailFloorId, 'D1-DENSITY', N'Household Aisle - Section B', 'AISLES', '#F59E0B', 0.515, 0.330, 0.570, 0.555, 5.00),
-        (@RetailFloorId, 'D1-DENSITY-C', N'Household Aisle - Section C', 'AISLES', '#EAB308', 0.385, 0.330, 0.435, 0.555, NULL),
-        (@RetailFloorId, 'D1-ENTRANCE', N'Store Entrance', 'ENTRANCE', '#14B8A6', 0.430, 0.885, 0.552, 0.970, NULL),
-        (@RetailFloorId, 'D1-EXIT', N'Customer Exit', 'ENTRANCE', '#64748B', 0.598, 0.885, 0.692, 0.970, NULL),
-        (@RetailFloorId, 'D1-BEVERAGES', N'Beverage Aisle', 'AISLES', '#0EA5E9', 0.202, 0.190, 0.272, 0.554, NULL),
-        (@RetailFloorId, 'D1-SNACKS', N'Snack Aisle', 'AISLES', '#F97316', 0.313, 0.190, 0.382, 0.554, NULL),
-        (@RetailFloorId, 'D1-CARE', N'Personal Care', 'AISLES', '#EC4899', 0.573, 0.190, 0.636, 0.554, NULL),
-        (@RetailFloorId, 'D1-DAIRY', N'Dairy & Refrigerated', 'FRESH_FOOD', '#06B6D4', 0.121, 0.070, 0.558, 0.170, NULL),
-        (@RetailFloorId, 'D1-FROZEN', N'Frozen Foods', 'FRESH_FOOD', '#6366F1', 0.660, 0.066, 0.849, 0.164, NULL),
-        (@RetailFloorId, 'D1-PRODUCE', N'Fresh Produce', 'FRESH_FOOD', '#84CC16', 0.050, 0.126, 0.119, 0.598, NULL),
-        (@RetailFloorId, 'D1-BAKERY', N'Bakery', 'FRESH_FOOD', '#B45309', 0.052, 0.665, 0.199, 0.828, NULL),
-        (@RetailFloorId, 'D1-STORAGE', N'Stockroom', 'AISLES', '#78716C', 0.865, 0.028, 0.981, 0.190, NULL),
-        (@SupportFloorId, 'D1-SUPPORT', N'Maintenance Room', 'AISLES', '#8B5CF6', 0.120, 0.200, 0.410, 0.550, NULL),
-        (@SupportFloorId, 'D1-BREAK', N'Staff Break Room', 'AISLES', '#64748B', 0.450, 0.200, 0.800, 0.550, NULL)
-    ) z(floor_id, code, name, zone_type, color, left_x, top_y, right_x, bottom_y, area_m2);
+        ('7ec1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-1', N'Checkout 1', 'CHECKOUT', 'ACTIVE', '#3B82F6', NULL, 0,
+         0.34027343596191134, 0.5843577856138671, 0.43022378240562553, 0.8290358073104884),
+        ('80c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-2', N'Checkout 2', 'CHECKOUT', 'ACTIVE', '#2563EB', NULL, 0,
+         0.4334990917559756, 0.5824025423800873, 0.5136731068045356, 0.8270805640767086),
+        ('82c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-AISLE', N'Household Aisle', 'STORE_AISLE', 'ACTIVE', '#22C55E', NULL, 0,
+         0.41236788013955616, 0.18608951353244024, 0.5310751806644282, 0.5523646270408215),
+        ('88c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-ENTRANCE', N'Store Entrance', 'ENTRANCE', 'ACTIVE', '#14B8A6', NULL, 0,
+         0.43, 0.885, 0.552, 0.97),
+        ('8ac1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-EXIT', N'Customer Exit', 'ENTRANCE', 'ACTIVE', '#64748B', NULL, 0,
+         0.598, 0.885, 0.692, 0.97),
+        ('8cc1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-BEVERAGES', N'Beverage Aisle', 'STORE_AISLE', 'ACTIVE', '#0EA5E9', NULL, 0,
+         0.17868241684633912, 0.19, 0.28931008959990606, 0.5582304462474591),
+        ('8ec1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-SNACKS', N'Snack Aisle', 'STORE_AISLE', 'ACTIVE', '#F97316', NULL, 0,
+         0.2911746015777795, 0.19, 0.4092603791432303, 0.5543199597798993),
+        ('90c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CARE', N'Personal Care', 'STORE_AISLE', 'ACTIVE', '#EC4899', NULL, 0,
+         0.5316966467234593, 0.19, 0.6659415091303503, 0.5523646270408215),
+        ('92c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-DAIRY', N'Dairy & Refrigerated', 'STORE_AISLE', 'ACTIVE', '#06B6D4', NULL, 0,
+         0.121, 0.07, 0.558, 0.17),
+        ('94c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-FROZEN', N'Frozen Foods', 'STORE_AISLE', 'ACTIVE', '#6366F1', NULL, 0,
+         0.66, 0.066, 0.849, 0.164),
+        ('96c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-PRODUCE', N'Fresh Produce', 'STORE_AISLE', 'ACTIVE', '#84CC16', NULL, 0,
+         0.05, 0.126, 0.1805469288242126, 0.5640962654540966),
+        ('98c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-BAKERY', N'Bakery', 'STORE_AISLE', 'ACTIVE', '#B45309', NULL, 0,
+         0.052, 0.665, 0.199, 0.828),
+        ('9ac1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-STORAGE', N'Stockroom', 'STAFF_SERVICE', 'ACTIVE', '#78716C', NULL, 0,
+         0.865, 0.028, 0.981, 0.19),
+        ('3aaea4dd-f18a-4b08-81bb-db56f1880cc5', @RetailFloorId, 'GENERAL-MERCHANDISE', N'General Merchandise', 'STORE_AISLE', 'ACTIVE', '#3B82F6', 30, 0,
+         0.6845866289090853, 0.19552732180546864, 0.8362336789766488, 0.5709397510302731),
+        ('9cc1433e-f36b-1410-8ea4-00a58c1f9867', @SupportFloorId, 'D1-SUPPORT', N'Maintenance Room', 'STAFF_SERVICE', 'ACTIVE', '#8B5CF6', NULL, 0,
+         0.055624626306689004, 0.07949324340613372, 0.4323741437344818, 0.5574463085474658),
+        ('9ec1433e-f36b-1410-8ea4-00a58c1f9867', @SupportFloorId, 'D1-BREAK', N'Staff Break Room', 'STAFF_SERVICE', 'ACTIVE', '#64748B', NULL, 0,
+         0.44157860572650076, 0.08446153984712389, 0.8, 0.55),
+        ('a9a113fd-4e53-4805-ab1f-aa1d1aedbd6e', @SupportFloorId, 'STAFF-LOCKERS-ROOM', N'Staff Lockers Room', 'STAFF_SERVICE', 'ACTIVE', '#3B82F6', NULL, 0,
+         0.05065255643209974, 0.6677431399928259, 0.32224983914259764, 0.9588870581122293),
+        ('5dd37942-10d8-44f4-bcf9-f36e0eeb8f4f', @SupportFloorId, 'STOCKROOM', N'Stockroom', 'STAFF_SERVICE', 'ACTIVE', '#EC4899', 20, 0,
+         0.8001863715372414, 0.0755185744128685, 0.9735859854794757, 0.5594335861861108)
+    ) z(zone_id, floor_id, code, name, zone_type, status, color, area_m2, min_staff, left_x, top_y, right_x, bottom_y);
+    IF @@ROWCOUNT <> 18 THROW 51243, 'Expected 18 demo zones from the saved layout.', 1;
 
     -- Store each pair in both directions, as the zone-adjacency API does.
     INSERT dbo.ZoneAdjacency (zone_id, adjacent_zone_id, created_at)
     SELECT direction.zone_id, direction.adjacent_zone_id, @DemoNow
     FROM (VALUES
-        ('D1-CHECKOUT-1', 'D1-AISLE'), ('D1-CHECKOUT-2', 'D1-AISLE'),
-        ('D1-ENTRANCE', 'D1-BAKERY'),
-        ('D1-AISLE', 'D1-DENSITY'), ('D1-AISLE', 'D1-DENSITY-C'), ('D1-AISLE', 'D1-DAIRY'),
-        ('D1-DENSITY', 'D1-CARE'), ('D1-DENSITY-C', 'D1-SNACKS'),
-        ('D1-SNACKS', 'D1-BEVERAGES'), ('D1-BEVERAGES', 'D1-PRODUCE'),
-        ('D1-PRODUCE', 'D1-BAKERY'), ('D1-BEVERAGES', 'D1-DAIRY'),
-        ('D1-DAIRY', 'D1-FROZEN'), ('D1-FROZEN', 'D1-STORAGE'),
-        ('D1-SUPPORT', 'D1-BREAK')
+        ('D1-AISLE', 'D1-CHECKOUT-1'),
+        ('D1-AISLE', 'D1-CHECKOUT-2'),
+        ('D1-AISLE', 'D1-DAIRY'),
+        ('D1-BAKERY', 'D1-ENTRANCE'),
+        ('D1-BAKERY', 'D1-PRODUCE'),
+        ('D1-BEVERAGES', 'D1-DAIRY'),
+        ('D1-BEVERAGES', 'D1-PRODUCE'),
+        ('D1-BEVERAGES', 'D1-SNACKS'),
+        ('D1-DAIRY', 'D1-FROZEN'),
+        ('D1-FROZEN', 'D1-STORAGE'),
+        ('D1-BREAK', 'D1-SUPPORT'),
+        ('D1-BREAK', 'STAFF-LOCKERS-ROOM'),
+        ('D1-SUPPORT', 'STAFF-LOCKERS-ROOM'),
+        ('STAFF-LOCKERS-ROOM', 'STOCKROOM')
     ) pair(left_code, right_code)
     JOIN dbo.Zone a ON a.code = pair.left_code
     JOIN dbo.Zone b ON b.code = pair.right_code AND b.floor_id = a.floor_id
     CROSS APPLY (VALUES (a.zone_id, b.zone_id), (b.zone_id, a.zone_id)) direction(zone_id, adjacent_zone_id);
-    IF @@ROWCOUNT <> 30 THROW 51240, 'Expected 15 bidirectional demo adjacency pairs.', 1;
+    IF @@ROWCOUNT <> 28 THROW 51240, 'Expected 14 bidirectional demo adjacency pairs.', 1;
 
     -- Checkout 3 is created through the demo UI. All camera ROIs are drawn during the demo.
     INSERT dbo.CheckoutCounter (zone_id, code, name, is_enabled, created_at, updated_at)
@@ -2785,12 +2813,11 @@ BEGIN TRY
 
     -- Review and activate these drafts after installing and testing the actual camera ROIs.
     DECLARE @DemoAdminId uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-ADMIN');
-    DECLARE @QueueConfig1 uniqueidentifier = NEWID(), @QueueConfig2 uniqueidentifier = NEWID(), @DensityConfig uniqueidentifier = NEWID();
+    DECLARE @QueueConfig1 uniqueidentifier = NEWID(), @QueueConfig2 uniqueidentifier = NEWID();
     INSERT dbo.MonitoringConfiguration (config_id, zone_id, name, confidence_threshold, status, created_by_user_id, created_at, updated_at)
     SELECT v.config_id, z.zone_id, v.name, 0.50, 'DRAFT', @DemoAdminId, @DemoNow, @DemoNow
     FROM (VALUES (@QueueConfig1, 'D1-CHECKOUT-1', N'Checkout 1 Queue Monitoring'),
-                 (@QueueConfig2, 'D1-CHECKOUT-2', N'Checkout 2 Queue Monitoring'),
-                 (@DensityConfig, 'D1-DENSITY', N'Household Aisle Crowd Monitoring')) v(config_id, zone_code, name)
+                 (@QueueConfig2, 'D1-CHECKOUT-2', N'Checkout 2 Queue Monitoring')) v(config_id, zone_code, name)
     JOIN dbo.Zone z ON z.code = v.zone_code;
 
     INSERT dbo.MonitoringRule (config_id, event_type_id, outcome_type, warning_threshold, critical_threshold,
@@ -2798,11 +2825,10 @@ BEGIN TRY
     SELECT v.config_id, t.event_type_id, 'OPERATIONAL_EVENT', v.warning, v.critical, v.unit,
            5, 30, 5, v.parameters, 1, @DemoNow, @DemoNow
     FROM (VALUES (@QueueConfig1, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
-                 (@QueueConfig2, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
-                 (@DensityConfig, 'CONGESTION', 0.60, 1.00, 'PEOPLE_PER_M2', N'{"warningExitThreshold":0.50,"criticalExitThreshold":0.80}'))
+                 (@QueueConfig2, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'))
                  v(config_id, event_code, warning, critical, unit, parameters)
     JOIN dbo.OperationalEventType t ON t.code = v.event_code AND t.status = 'ACTIVE';
-    IF @@ROWCOUNT <> 3 THROW 51239, 'Expected three Defense demo monitoring rules.', 1;
+    IF @@ROWCOUNT <> 2 THROW 51239, 'Expected two Defense demo monitoring rules.', 1;
 
     DECLARE @LiveShift uniqueidentifier = NEWID();
     DECLARE @TomorrowShift uniqueidentifier = NEWID();
@@ -2829,7 +2855,7 @@ BEGIN TRY
     VALUES ('D1-CASHIER-A', @LiveShift, @DemoDay, 'D1-CHECKOUT-1'), ('D1-CASHIER-B', @LiveShift, @DemoDay, 'D1-CHECKOUT-2'),
            ('D1-CASHIER-A', @TomorrowShift, @DemoTomorrow, 'D1-CHECKOUT-1'),
            ('D1-CLEANER-A', @LiveShift, @DemoDay, 'D1-AISLE'), ('D1-CLEANER-B', @LiveShift, @DemoDay, 'D1-AISLE'),
-           ('D1-FLOOR-A', @LiveShift, @DemoDay, 'D1-DENSITY'), ('D1-FLOOR-B', @LiveShift, @DemoDay, 'D1-AISLE'),
+           ('D1-FLOOR-B', @LiveShift, @DemoDay, 'D1-AISLE'),
            ('D1-SECURITY-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
            ('D1-ELECTRICIAN-A', @LiveShift, @DemoDay, 'D1-SUPPORT'),
            ('D1-CLEANER-C', @LateShift, @LateShiftDay, 'D1-SUPPORT'),
@@ -2845,12 +2871,12 @@ BEGIN TRY
     INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, created_at, updated_at)
     SELECT s.assignment_id, u.user_id, s.shift_id, s.work_date, s.status, @DemoNow, @DemoNow
     FROM @DemoSlots s JOIN dbo.UserAccount u ON u.code = s.code;
-    IF @@ROWCOUNT <> 17 THROW 51236, 'Expected 17 Defense demo shift assignments.', 1;
+    IF @@ROWCOUNT <> 16 THROW 51236, 'Expected 16 Defense demo shift assignments.', 1;
 
     INSERT dbo.StaffZoneAssignment (shift_assignment_id, zone_id, status, assigned_at)
     SELECT s.assignment_id, z.zone_id, 'ACTIVE', @DemoNow
     FROM @DemoSlots s JOIN dbo.Zone z ON z.code = s.zone_code;
-    IF @@ROWCOUNT <> 17 THROW 51237, 'Expected 17 Defense demo zone assignments.', 1;
+    IF @@ROWCOUNT <> 16 THROW 51237, 'Expected 16 Defense demo zone assignments.', 1;
 
     -- An existing Manager-help request for the DS-04b duplicate request check.
     INSERT dbo.ShiftSwapRequest (request_type, requested_by_user_id, requester_shift_assignment_id,
