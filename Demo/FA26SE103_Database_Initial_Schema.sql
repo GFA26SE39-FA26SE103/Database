@@ -2742,20 +2742,24 @@ BEGIN TRY
            ('D1-MANAGER', 'manager@gmail.com', N'Store Manager', 'MANAGER', 0, NULL, 'manager123@'),
            ('D1-MANAGER-B', 'manager1@gmail.com', N'Assistant Manager', 'MANAGER', 1, NULL, 'manager123@');
 
-    -- Preserve the original email numbers when reducing the Cashier roster.
+    -- Keep roster ordering, but number demo email addresses within each staff specialty.
     WITH DemoStaff AS (
-        SELECT g.prefix, g.display_name, g.specialty_code, s.suffix,
+        SELECT g.prefix, g.email_prefix, g.display_name, g.specialty_code, s.suffix, s.number AS specialty_number,
                g.email_offset + s.number - 1 AS account_number
-        FROM (VALUES ('CASHIER', N'Cashier', 'SPC-01', 3, 0), ('FLOOR', N'Floor Staff', 'SPC-02', 6, 8),
-                     ('CLEANER', N'Cleaner', 'SPC-03', 6, 14), ('SECURITY', N'Security Guard', 'SPC-04', 4, 20),
-                     ('ELECTRICIAN', N'Electrician', 'SPC-05', 4, 24), ('PLUMBER', N'Plumber', 'SPC-06', 2, 28),
-                     ('TECHNICIAN', N'Technician', 'SPC-07', 2, 30)) g(prefix, display_name, specialty_code, staff_count, email_offset)
+        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 3, 0),
+                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 6, 8),
+                     ('CLEANER', 'janitor', N'Cleaner', 'SPC-03', 6, 14),
+                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 4, 20),
+                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 4, 24),
+                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 28),
+                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 2, 30))
+                     g(prefix, email_prefix, display_name, specialty_code, staff_count, email_offset)
         CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
                            ('E', 5), ('F', 6), ('G', 7), ('H', 8)) s(suffix, number)
         WHERE s.number <= g.staff_count
     )
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
-    SELECT CONCAT('D1-', prefix, '-', suffix), CONCAT('staff', NULLIF(account_number, 0), '@gmail.com'),
+    SELECT CONCAT('D1-', prefix, '-', suffix), CONCAT(email_prefix, specialty_number, '@gmail.com'),
            CONCAT(display_name, N' ', suffix), 'STAFF', account_number, specialty_code, 'staff123@'
     FROM DemoStaff;
 
