@@ -1,5 +1,22 @@
 # Database migrations
 
+## V22 multiple camera checkout coverage
+
+`FA26SE103_Database_V22_Checkout_Multi_Camera_ROI.sql` removes the old unique
+queue-source index and makes existing mappings eligible to report queue readings.
+Each mapping must have Lane, Staff and Service ROIs before monitoring can activate.
+Apply to existing databases before deploying the matching Backend; the fresh demo
+schema already omits the index. This script has not been run against a live database.
+
+## V21 camera-to-operational-event cutover
+
+`FA26SE103_Database_V21_Remove_Monitoring_Incident_Legacy.sql` removes the
+unused MonitoringRule→Incident FK/columns and the four camera-only IncidentType
+seed entries. It aborts if legacy rules, non-StaffReport incidents, or referenced
+catalog entries need manual review. Run it against an existing database **before**
+deploying the matching Backend/Frontend. Do not run it during the demo. A fresh
+database instead uses `Demo/FA26SE103_Database_Initial_Schema.sql`.
+
 ## V20 measured Zone area for Crowd Density
 
 The Backend requires `dbo.Zone.area_m2 decimal(12,2) NULL`. Dev already has this

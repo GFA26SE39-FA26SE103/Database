@@ -254,7 +254,6 @@ CREATE TABLE [dbo].[Incident](
 	[created_at] [datetime2](3) NOT NULL,
 	[updated_at] [datetime2](3) NOT NULL,
 	[staff_report_id] [uniqueidentifier] NULL,
-	[monitoring_rule_id] [uniqueidentifier] NULL,
 	[sla_policy_id] [uniqueidentifier] NULL,
 	[sla_snapshot_json] [nvarchar](max) NULL,
 	[resolution_deadline_at] [datetime2](3) NULL,
@@ -334,7 +333,6 @@ GO
 CREATE TABLE [dbo].[MonitoringRule](
 	[rule_id] [uniqueidentifier] NOT NULL,
 	[config_id] [uniqueidentifier] NOT NULL,
-	[incident_type_id] [uniqueidentifier] NULL,
 	[warning_threshold] [decimal](18, 4) NOT NULL,
 	[critical_threshold] [decimal](18, 4) NOT NULL,
 	[threshold_unit] [nvarchar](30) NOT NULL,
@@ -1060,13 +1058,6 @@ CREATE NONCLUSTERED INDEX [IX_CameraCheckoutMapping_CounterId] ON [dbo].[CameraC
 	[checkout_counter_id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-CREATE UNIQUE NONCLUSTERED INDEX [UX_CameraCheckoutMapping_EnabledQueueSource] ON [dbo].[CameraCheckoutMapping]
-(
-	[checkout_counter_id] ASC
-)
-WHERE ([is_enabled]=(1) AND [is_queue_source]=(1))
-WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
 CREATE NONCLUSTERED INDEX [IX_CameraHealthEvent_Camera_DetectedAt] ON [dbo].[CameraHealthEvent]
 (
 	[camera_id] ASC,
@@ -1096,13 +1087,6 @@ CREATE NONCLUSTERED INDEX [IX_Floor_SupermarketId] ON [dbo].[Floor]
 	[supermarket_id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-CREATE NONCLUSTERED INDEX [IX_Incident_MonitoringRuleId] ON [dbo].[Incident]
-(
-	[monitoring_rule_id] ASC
-)
-WHERE ([monitoring_rule_id] IS NOT NULL)
-WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
 CREATE NONCLUSTERED INDEX [IX_Incident_ResolutionDeadline_Open] ON [dbo].[Incident]
 (
 	[resolution_deadline_at] ASC
@@ -1124,15 +1108,6 @@ CREATE NONCLUSTERED INDEX [IX_Incident_Zone_Type_Closed] ON [dbo].[Incident]
 	[closed_at] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-CREATE UNIQUE NONCLUSTERED INDEX [UX_Incident_Open_MonitoringRule_Zone_Type] ON [dbo].[Incident]
-(
-	[monitoring_rule_id] ASC,
-	[zone_id] ASC,
-	[incident_type_id] ASC
-)
-WHERE ([closed_at] IS NULL AND [monitoring_rule_id] IS NOT NULL)
-WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
 CREATE UNIQUE NONCLUSTERED INDEX [UX_Incident_StaffReport] ON [dbo].[Incident]
 (
 	[staff_report_id] ASC
@@ -1150,25 +1125,12 @@ CREATE NONCLUSTERED INDEX [IX_MonitoringRule_EventTypeId] ON [dbo].[MonitoringRu
 	[event_type_id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-CREATE NONCLUSTERED INDEX [IX_MonitoringRule_IncidentTypeId] ON [dbo].[MonitoringRule]
-(
-	[incident_type_id] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
 CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_EventType] ON [dbo].[MonitoringRule]
 (
 	[config_id] ASC,
 	[event_type_id] ASC
 )
 WHERE ([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL)
-WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
-CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_IncidentType] ON [dbo].[MonitoringRule]
-(
-	[config_id] ASC,
-	[incident_type_id] ASC
-)
-WHERE ([outcome_type]=N'INCIDENT' AND [incident_type_id] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
 CREATE NONCLUSTERED INDEX [IX_OperationalEvent_EventType_Time] ON [dbo].[OperationalEvent]
@@ -1761,11 +1723,6 @@ REFERENCES [dbo].[Supermarket] ([supermarket_id])
 GO
 ALTER TABLE [dbo].[Floor] CHECK CONSTRAINT [FK_Floor_Supermarket]
 GO
-ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_MonitoringRule] FOREIGN KEY([monitoring_rule_id])
-REFERENCES [dbo].[MonitoringRule] ([rule_id])
-GO
-ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [FK_Incident_MonitoringRule]
-GO
 ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [FK_Incident_Reporter] FOREIGN KEY([reported_by_user_id])
 REFERENCES [dbo].[UserAccount] ([user_id])
 GO
@@ -1810,11 +1767,6 @@ ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRul
 REFERENCES [dbo].[MonitoringConfiguration] ([config_id])
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [FK_MonitoringRule_Configuration]
-GO
-ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_IncidentType] FOREIGN KEY([incident_type_id])
-REFERENCES [dbo].[IncidentType] ([incident_type_id])
-GO
-ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [FK_MonitoringRule_IncidentType]
 GO
 ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_OperationalEventType] FOREIGN KEY([event_type_id])
 REFERENCES [dbo].[OperationalEventType] ([event_type_id])
@@ -2219,7 +2171,7 @@ ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_SlaSnapsho
 GO
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_SlaSnapshotJson]
 GO
-ALTER TABLE [dbo].[Incident] WITH CHECK ADD CONSTRAINT [CK_Incident_Source] CHECK (([source_type]=N'STAFF_REPORT' AND [staff_report_id] IS NOT NULL AND [monitoring_rule_id] IS NULL))
+ALTER TABLE [dbo].[Incident] WITH CHECK ADD CONSTRAINT [CK_Incident_Source] CHECK (([source_type]=N'STAFF_REPORT' AND [staff_report_id] IS NOT NULL))
 GO
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Source]
 GO
@@ -2251,7 +2203,7 @@ ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRul
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Cooldown]
 GO
-ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL AND [incident_type_id] IS NULL))
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL))
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome]
 GO
@@ -2592,10 +2544,8 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[OperationalEventType]) <> 4 THROW 51234, 'Seed count mismatch for OperationalEventType.', 1;
     INSERT dbo.[IncidentType] ([incident_type_id], [code], [name], [description], [requires_before_photo], [status])
     SELECT [incident_type_id], [code], [name], [description], [requires_before_photo], [status]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"E1C7423E-F36B-1410-8EA1-00A58C1F9867","code":"LONG_QUEUE","name":"Long Queue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"E7C7423E-F36B-1410-8EA1-00A58C1F9867","code":"EXCESSIVE_WAITING_TIME","name":"Excessive Waiting Time","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"EDC7423E-F36B-1410-8EA1-00A58C1F9867","code":"OVERCROWDING_CONGESTION","name":"Overcrowding \/ Congestion","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"F3C7423E-F36B-1410-8EA1-00A58C1F9867","code":"CHECKOUT_CAPACITY_ISSUE","name":"Checkout Capacity Issue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill \/ Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","code":"SAFETY_HAZARD","name":"Safety Hazard","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"17C8423E-F36B-1410-8EA1-00A58C1F9867","code":"OTHER_OPERATIONAL_ISSUE","name":"Other Operational Issue","descript' +
-        N'ion":null,"requires_before_photo":false,"status":"ACTIVE"}]')
-    WITH ([incident_type_id] uniqueidentifier '$.incident_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [requires_before_photo] bit '$.requires_before_photo', [status] nvarchar(max) '$.status');
-    IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 10 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill / Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","code":"SAFETY_HAZARD","name":"Safety Hazard","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"17C8423E-F36B-1410-8EA1-00A58C1F9867","code":"OTHER_OPERATIONAL_ISSUE","name":"Other Operational Issue","description":null,"requires_before_photo":false,"status":"ACTIVE"}]') WITH ([incident_type_id] uniqueidentifier '$.incident_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [requires_before_photo] bit '$.requires_before_photo', [status] nvarchar(max) '$.status');
+    IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 6 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
     INSERT dbo.[SLAPolicy] ([policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version])
     SELECT [policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"policy_id":"D9C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E0C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E7C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"EEC1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F5C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_' +
