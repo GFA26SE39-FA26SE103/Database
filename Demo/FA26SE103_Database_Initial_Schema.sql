@@ -2563,6 +2563,9 @@ BEGIN TRY
 
     -- Defense 1.1 demo seed. The entire reference and demo dataset commits together.
     DECLARE @DemoNow datetime2(3) = SYSUTCDATETIME();
+    -- The demo server supplies Firebase credentials; keep global push delivery enabled after each reset.
+    INSERT dbo.SystemSetting (setting_id, setting_key, setting_value, value_type, updated_by_user_id, updated_at)
+    VALUES (NEWID(), N'notification.push_enabled', N'true', N'BOOLEAN', NULL, @DemoNow);
     DECLARE @DemoLocal datetime2(3) = DATEADD(hour, 7, @DemoNow);
     DECLARE @MinuteAnchor datetime2(0) = '20000101';
     DECLARE @DemoStart datetime2(0) = DATEADD(minute, DATEDIFF(minute, @MinuteAnchor, @DemoLocal) + 10, @MinuteAnchor);
