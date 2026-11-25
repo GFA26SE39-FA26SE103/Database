@@ -2598,7 +2598,7 @@ BEGIN TRY
     INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, map_asset_url, map_width, map_height, created_at, updated_at)
     VALUES (@RetailFloorId, @DemoStoreId, 1, N'First Floor',
             N'https://supermarket-api.kitsuracloud.com/api/floors/ae4e2bca-d3e9-45a2-be17-07e3d1d36ac8/map?v=cld1%3Av5ydvdcv%3Aae4e2bcad3e945a2be1707e3d1d36ac8%3Ae8474578dbf9c7627857593db45fbd70%3Ajpg', NULL, NULL, @DemoNow, @DemoNow),
-           (@SupportFloorId, @DemoStoreId, 3, N'Service Floor',
+           (@SupportFloorId, @DemoStoreId, 3, N'Third Floor',
             N'https://supermarket-api.kitsuracloud.com/api/floors/76fe662d-9209-4c08-a1f4-7dc4d4be8728/map?v=cld1%3Av5ydvdcv%3A76fe662d92094c08a1f47dc4d4be8728%3A8107ce34e9d9ebd1710d2da92f937815%3Apng', 1573, 1000, @DemoNow, @DemoNow);
     IF @@ROWCOUNT <> 2 THROW 51242, 'Expected two demo floors with their uploaded maps.', 1;
 
@@ -2674,7 +2674,7 @@ BEGIN TRY
     CROSS APPLY (VALUES (a.zone_id, b.zone_id), (b.zone_id, a.zone_id)) direction(zone_id, adjacent_zone_id);
     IF @@ROWCOUNT <> 28 THROW 51240, 'Expected 14 bidirectional demo adjacency pairs.', 1;
 
-    -- Checkout 3 is created through the demo UI. All camera ROIs are drawn during the demo.
+    -- Seed Checkout 1 and 2; Checkout 3 and its camera coverage are created through the demo UI.
     INSERT dbo.CheckoutCounter (zone_id, code, name, is_enabled, created_at, updated_at)
     SELECT z.zone_id, c.code, c.name, 0, @DemoNow, @DemoNow
     FROM dbo.Zone z
@@ -2767,25 +2767,6 @@ BEGIN TRY
     LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
     IF @@ROWCOUNT <> 32 THROW 51235, 'Expected 32 Defense demo accounts.', 1;
-
-    -- Review and activate these drafts after installing and testing the actual camera ROIs.
-    DECLARE @DemoAdminId uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-ADMIN');
-    DECLARE @QueueConfig1 uniqueidentifier = NEWID(), @QueueConfig2 uniqueidentifier = NEWID();
-    INSERT dbo.MonitoringConfiguration (config_id, zone_id, name, confidence_threshold, status, created_by_user_id, created_at, updated_at)
-    SELECT v.config_id, z.zone_id, v.name, 0.50, 'DRAFT', @DemoAdminId, @DemoNow, @DemoNow
-    FROM (VALUES (@QueueConfig1, 'D1-CHECKOUT-1', N'Checkout 1 Queue Monitoring'),
-                 (@QueueConfig2, 'D1-CHECKOUT-2', N'Checkout 2 Queue Monitoring')) v(config_id, zone_code, name)
-    JOIN dbo.Zone z ON z.code = v.zone_code;
-
-    INSERT dbo.MonitoringRule (config_id, event_type_id, outcome_type, warning_threshold, critical_threshold,
-                               threshold_unit, sustain_sec, cooldown_sec, clear_duration_sec, parameters_json, enabled, created_at, updated_at)
-    SELECT v.config_id, t.event_type_id, 'OPERATIONAL_EVENT', v.warning, v.critical, v.unit,
-           5, 30, 5, v.parameters, 1, @DemoNow, @DemoNow
-    FROM (VALUES (@QueueConfig1, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'),
-                 (@QueueConfig2, 'LONG_QUEUE', 3.00, 5.00, 'PEOPLE', N'{"warningExitThreshold":2,"criticalExitThreshold":4}'))
-                 v(config_id, event_code, warning, critical, unit, parameters)
-    JOIN dbo.OperationalEventType t ON t.code = v.event_code AND t.status = 'ACTIVE';
-    IF @@ROWCOUNT <> 2 THROW 51239, 'Expected two Defense demo monitoring rules.', 1;
 
     DECLARE @LiveShift uniqueidentifier = NEWID();
     DECLARE @TomorrowShift uniqueidentifier = NEWID();
