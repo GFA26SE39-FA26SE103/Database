@@ -2674,15 +2674,6 @@ BEGIN TRY
     CROSS APPLY (VALUES (a.zone_id, b.zone_id), (b.zone_id, a.zone_id)) direction(zone_id, adjacent_zone_id);
     IF @@ROWCOUNT <> 28 THROW 51240, 'Expected 14 bidirectional demo adjacency pairs.', 1;
 
-    -- Seed Checkout 1 and 2; Checkout 3 and its camera coverage are created through the demo UI.
-    INSERT dbo.CheckoutCounter (zone_id, code, name, is_enabled, created_at, updated_at)
-    SELECT z.zone_id, c.code, c.name, 0, @DemoNow, @DemoNow
-    FROM dbo.Zone z
-    JOIN (VALUES ('D1-CHECKOUT-1', 'C01', N'Checkout Counter 1'),
-                 ('D1-CHECKOUT-2', 'C02', N'Checkout Counter 2')) c(zone_code, code, name)
-      ON c.zone_code = z.code;
-    IF @@ROWCOUNT <> 2 THROW 51241, 'Expected two seeded checkout counters.', 1;
-
     DECLARE @DemoAccounts table (
         code nvarchar(50) PRIMARY KEY, email nvarchar(255) NOT NULL UNIQUE, full_name nvarchar(150) NOT NULL,
         role_name nvarchar(50) NOT NULL, account_number int NOT NULL, specialty_code nvarchar(100) NULL,
