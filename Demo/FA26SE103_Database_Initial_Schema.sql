@@ -2684,20 +2684,22 @@ BEGIN TRY
            ('D1-MANAGER', 'manager@gmail.com', N'Store Manager', 'MANAGER', 0, NULL, 'manager123@'),
            ('D1-MANAGER-B', 'manager1@gmail.com', N'Assistant Manager', 'MANAGER', 1, NULL, 'manager123@');
 
+    -- 40 active Staff for scheduling: keep existing identities and add Floor G-L, Janitor G-H and Security E-F.
     -- Keep roster ordering, but number demo email addresses within each staff specialty.
     WITH DemoStaff AS (
         SELECT g.prefix, g.email_prefix, g.display_name, g.specialty_code, s.suffix, s.number AS specialty_number,
                g.email_offset + s.number - 1 AS account_number
         FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 6, 0),
-                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 6, 8),
-                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 6, 14),
-                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 4, 20),
-                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 4, 24),
-                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 28),
-                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 2, 30))
+                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 12, 8),
+                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 8, 20),
+                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 6, 28),
+                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 4, 34),
+                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 38),
+                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 2, 40))
                      g(prefix, email_prefix, display_name, specialty_code, staff_count, email_offset)
         CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
-                           ('E', 5), ('F', 6), ('G', 7), ('H', 8)) s(suffix, number)
+                           ('E', 5), ('F', 6), ('G', 7), ('H', 8),
+                           ('I', 9), ('J', 10), ('K', 11), ('L', 12)) s(suffix, number)
         WHERE s.number <= g.staff_count
     )
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
@@ -2755,7 +2757,7 @@ BEGIN TRY
     FROM @DemoAccounts a JOIN dbo.Role r ON r.name = a.role_name
     LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
-    IF @@ROWCOUNT <> 35 THROW 51235, 'Expected 35 Defense demo accounts.', 1;
+    IF @@ROWCOUNT <> 45 THROW 51235, 'Expected 45 Defense demo accounts (40 Staff and 5 management accounts).', 1;
 
     -- T-14 through T+14: three four-hour templates per week, except Morning in the demo week.
     -- Reserve Cashier A/B and the Morning template in that week for the Manager UI demonstration.
