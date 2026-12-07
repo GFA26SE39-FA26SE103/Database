@@ -2578,12 +2578,6 @@ BEGIN TRY
     DECLARE @DemoTomorrow date = DATEADD(day, 1, @DemoDay);
     DECLARE @DemoTomorrowWeek date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoTomorrow) % 7), @DemoTomorrow);
     DECLARE @DemoMonday date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoDay) % 7), @DemoDay);
-    DECLARE @DemoNextMonday date = DATEADD(day, 7, @DemoMonday);
-    -- Keep the swap week separate from the next-day shift week. Each has its own Morning Shift.
-    -- The earliest peer-swap slot (Tuesday 08:00) also needs more than 48 hours of lead time.
-    IF @DemoTomorrowWeek = @DemoNextMonday
-       OR DATEADD(hour, 32, CONVERT(datetime2(0), @DemoNextMonday)) <= DATEADD(hour, 48, @DemoLocal)
-        SET @DemoNextMonday = DATEADD(day, 7, @DemoNextMonday);
     DECLARE @DemoHistoryDay date = DATEADD(day, -2, @DemoDay);
     DECLARE @DemoHistoryAt datetime2(3) = DATEADD(hour, 3, CONVERT(datetime2(3), @DemoHistoryDay));
     DECLARE @LateShiftEnd datetime2(0) = DATEADD(minute, 30, @DemoStart);
@@ -2783,11 +2777,11 @@ BEGIN TRY
         (N'Afternoon Shift', CONVERT(time(0),'14:00'), CONVERT(time(0),'18:00')),
         (N'Evening Shift', CONVERT(time(0),'18:00'), CONVERT(time(0),'22:00'))
     ) template(name, start_time, end_time)
-    WHERE w.week_start <> @DemoNextMonday OR template.name <> N'Morning Shift';
-    IF NOT EXISTS (SELECT 1 FROM @ScheduleDays WHERE week_start = @DemoNextMonday)
+    WHERE w.week_start <> @DemoMonday OR template.name <> N'Morning Shift';
+    IF NOT EXISTS (SELECT 1 FROM @ScheduleDays WHERE week_start = @DemoMonday)
         THROW 51236, 'The reserved demo week must overlap the seeded schedule.', 1;
 
-    DECLARE @ExpectedSlots int = 609 - 7 * (SELECT COUNT(*) FROM @ScheduleDays WHERE week_start = @DemoNextMonday);
+    DECLARE @ExpectedSlots int = 610 - 7 * (SELECT COUNT(*) FROM @ScheduleDays WHERE week_start = @DemoMonday);
 
     DECLARE @DemoSlots table (
         assignment_id uniqueidentifier DEFAULT NEWID(), code nvarchar(50), shift_id uniqueidentifier,
@@ -2797,11 +2791,11 @@ BEGIN TRY
     INSERT @DemoSlots (code, shift_id, work_date, zone_code)
     SELECT CASE x.specialty
              WHEN 'CASHIER' THEN CONCAT('D1-CASHIER-', CHAR(ASCII('A') +
-                 CASE WHEN d.week_start = @DemoNextMonday THEN 2 + ((d.weekday_index * 6 + x.slot * 2 + x.member) % 4)
-                      WHEN d.work_date = @DemoDay THEN ((x.slot + 3 - CASE WHEN DATEPART(hour, @DemoStart) >= 18 AND DATEPART(hour, @DemoStart) < 22 THEN 2 WHEN DATEPART(hour, @DemoStart) >= 14 AND DATEPART(hour, @DemoStart) < 18 THEN 1 ELSE 0 END) * 2 + x.member) % 6
+                 CASE WHEN d.work_date = @DemoDay THEN ((x.slot + 3 - CASE WHEN DATEPART(hour, @DemoStart) >= 18 AND DATEPART(hour, @DemoStart) < 22 THEN 2 WHEN DATEPART(hour, @DemoStart) >= 14 AND DATEPART(hour, @DemoStart) < 18 THEN 1 ELSE 0 END) * 2 + x.member) % 6
+                      WHEN d.week_start = @DemoMonday THEN 2 + ((d.weekday_index * 6 + x.slot * 2 + x.member) % 4)
                       ELSE ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6) END))
              WHEN 'FLOOR' THEN CONCAT('D1-FLOOR-', CHAR(ASCII('A') + ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6)))
-             WHEN 'CLEANER' THEN CONCAT('D1-CLEANER-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 6)))
+             WHEN 'CLEANER' THEN CONCAT('D1-CLEANER-', CHAR(ASCII('A') + CASE WHEN d.work_date = @DemoDay AND x.slot = 1 THEN x.member ELSE ((d.weekday_index * 3 + x.slot) % 6) END))
              WHEN 'SECURITY' THEN CONCAT('D1-SECURITY-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 2)))
              ELSE CONCAT('D1-TECHNICIAN-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 2))) END,
            sh.shift_id, d.work_date,
@@ -2809,17 +2803,18 @@ BEGIN TRY
                 WHEN 'FLOOR' THEN CASE ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6)
                     WHEN 0 THEN 'D1-BEVERAGES' WHEN 1 THEN 'D1-AISLE' WHEN 2 THEN 'D1-SNACKS'
                     WHEN 3 THEN 'D1-CARE' WHEN 4 THEN 'D1-PRODUCE' ELSE 'GENERAL-MERCHANDISE' END
-                WHEN 'CLEANER' THEN CASE ((d.weekday_index * 3 + x.slot) % 5)
+                WHEN 'CLEANER' THEN CASE WHEN d.work_date = @DemoDay AND x.slot = 1 THEN 'D1-AISLE' ELSE CASE ((d.weekday_index * 3 + x.slot) % 5)
                     WHEN 0 THEN 'D1-AISLE' WHEN 1 THEN 'D1-BEVERAGES' WHEN 2 THEN 'D1-SNACKS'
-                    WHEN 3 THEN 'D1-BAKERY' ELSE 'D1-PRODUCE' END
+                    WHEN 3 THEN 'D1-BAKERY' ELSE 'D1-PRODUCE' END END
                 WHEN 'SECURITY' THEN CASE x.slot % 2 WHEN 0 THEN 'D1-ENTRANCE' ELSE 'D1-EXIT' END
                 ELSE 'D1-SUPPORT' END
     FROM @ScheduleDays d
     CROSS JOIN (VALUES (0,'CASHIER',0),(0,'CASHIER',1),(0,'FLOOR',0),(0,'FLOOR',1),(0,'CLEANER',0),(0,'SECURITY',0),(0,'TECHNICIAN',0),
-                       (1,'CASHIER',0),(1,'CASHIER',1),(1,'FLOOR',0),(1,'FLOOR',1),(1,'CLEANER',0),(1,'SECURITY',0),(1,'TECHNICIAN',0),
+                       (1,'CASHIER',0),(1,'CASHIER',1),(1,'FLOOR',0),(1,'FLOOR',1),(1,'CLEANER',0),(1,'CLEANER',1),(1,'SECURITY',0),(1,'TECHNICIAN',0),
                        (2,'CASHIER',0),(2,'CASHIER',1),(2,'FLOOR',0),(2,'FLOOR',1),(2,'CLEANER',0),(2,'SECURITY',0),(2,'TECHNICIAN',0)) x(slot,specialty,member)
     JOIN dbo.Shift sh ON sh.supermarket_id = @DemoStoreId AND sh.week_start = d.week_start
-        AND sh.name = CASE x.slot WHEN 0 THEN N'Morning Shift' WHEN 1 THEN N'Afternoon Shift' ELSE N'Evening Shift' END;
+        AND sh.name = CASE x.slot WHEN 0 THEN N'Morning Shift' WHEN 1 THEN N'Afternoon Shift' ELSE N'Evening Shift' END
+    WHERE NOT (x.specialty = 'CLEANER' AND x.slot = 1 AND x.member = 1 AND d.work_date <> @DemoDay);
     IF (SELECT COUNT(*) FROM @DemoSlots) <> @ExpectedSlots THROW 51236, 'Unexpected number of scheduled staff assignments.', 1;
     IF EXISTS (SELECT 1 FROM @DemoSlots GROUP BY code, work_date HAVING COUNT(*) > 2)
         THROW 51236, 'A staff member has more than two shifts in one day.', 1;
@@ -2848,8 +2843,6 @@ BEGIN TRY
     DECLARE @FirstReport uniqueidentifier = NEWID(), @SecondReport uniqueidentifier = NEWID();
     DECLARE @ClosedIncident uniqueidentifier = NEWID(), @DismissedIncident uniqueidentifier = NEWID();
     DECLARE @HistorySecondDayAt datetime2(3) = DATEADD(day, 1, @DemoHistoryAt);
-    DECLARE @A1Report uniqueidentifier = NEWID(), @A1Incident uniqueidentifier = NEWID();
-    DECLARE @A1Reporter uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-CLEANER-B');
 
     INSERT dbo.Camera (camera_id, floor_id, code, name, status, health_status, created_at, updated_at)
     VALUES (@HistoryCamera, @RetailFloorId, 'CAM-D1-HISTORY', N'Household Aisle Archive', 'INACTIVE', 'UNKNOWN', @DemoHistoryAt, @DemoHistoryAt);
@@ -2888,32 +2881,17 @@ BEGIN TRY
             NULL, NULL, DATEADD(hour, 2, @HistorySecondDayAt), DATEADD(minute, 140, @HistorySecondDayAt),
             'INCIDENT', NULL, 0, @HistorySpillTaskType);
 
-    -- DS-02b finds this open Incident by Zone and type. The tester uploads the new report photo in Mobile.
-    -- A reset just before midnight can schedule T on the next day. Keep A1 out of the T-1 report.
-    DECLARE @DemoDayStartUtc datetime2(3) = DATEADD(hour, -7, CONVERT(datetime2(3), @DemoDay));
-    DECLARE @A1ReportedAt datetime2(3) = CASE WHEN @DemoNow < @DemoDayStartUtc THEN @DemoDayStartUtc ELSE @DemoNow END;
-    INSERT dbo.StaffReport (report_id, reported_by_user_id, zone_id, title, description, original_input_json, status, confirmed_at,
-                            classified_at, created_at, updated_at, location_description, incident_type_id, report_category)
-    VALUES (@A1Report, @A1Reporter, @HistoryZone, N'Spill Near Shelf A1',
-            N'Water was found on the floor near shelf A1 in Household Aisle.', N'{"confirmedTaskTypeCodes":["TT-06"]}',
-            'CONFIRMED', @A1ReportedAt, @A1ReportedAt, @A1ReportedAt, @A1ReportedAt, N'Near shelf A1', @HistoryIncidentType, 'POTENTIAL_INCIDENT');
-    INSERT dbo.Incident (incident_id, incident_type_id, zone_id, reported_by_user_id, source_type, title,
-                         description, status, created_at, updated_at, staff_report_id)
-    SELECT @A1Incident, incident_type_id, zone_id, reported_by_user_id, 'STAFF_REPORT', title,
-           description, 'DETECTED', @A1ReportedAt, @A1ReportedAt, report_id
-    FROM dbo.StaffReport WHERE report_id = @A1Report;
-
     COMMIT TRANSACTION;
 
     SELECT DB_NAME() AS database_name, @DemoDay AS demo_date_vietnam,
            @ScheduleFirst AS schedule_from, @ScheduleLast AS schedule_to,
-           @DemoNextMonday AS reserved_swap_week,
+           @DemoMonday AS reserved_swap_week,
            @DemoHistoryDay AS analytics_from, DATEADD(day, 1, @DemoHistoryDay) AS analytics_to, 'Household Aisle' AS analytics_zone,
            DATEADD(day, -30, @DemoDay) AS empty_analytics_from, DATEADD(day, -29, @DemoDay) AS empty_analytics_to,
            2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks,
            @DemoLocal AS seed_at_vietnam, @DemoTomorrow AS tomorrow_shift_date_vietnam;
 
-    SELECT @A1Incident AS a1_open_incident_id, @WarningEvent AS analytics_warning_event_id, @CriticalEvent AS analytics_critical_event_id,
+    SELECT @WarningEvent AS analytics_warning_event_id, @CriticalEvent AS analytics_critical_event_id,
            @ClosedIncident AS analytics_closed_incident_id, @DismissedIncident AS analytics_dismissed_incident_id,
            (SELECT task_id FROM dbo.Task WHERE incident_id = @DismissedIncident) AS task_from_dismissed_incident_id;
 
