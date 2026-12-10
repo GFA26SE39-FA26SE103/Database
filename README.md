@@ -1,5 +1,25 @@
 # Database migrations
 
+## V24 remove unused Incident cancellation
+
+`FA26SE103_Database_V24_Remove_Incident_Cancelled.sql` removes `CANCELLED` from
+the three Incident status/closure/reason checks. `CLOSED` and `DISMISSED` remain
+the terminal Incident states. Task, ShiftAssignment, TaskOffer and ShiftSwapRequest
+cancellation are unchanged. Both demo seeds and the fresh initializer include
+these checks; historical migrations/backups retain their original definitions.
+
+For an existing database, select the intended target and take a restorable backup
+before applying V24 with the matching Backend/Frontend release. V24 is atomic and
+rerunnable; it aborts if cancelled Incidents or unknown status checks need review.
+It never deletes, converts or updates Incident rows. The shared Main database was
+read-only audited on 11/12/2026: no cancelled Incidents, but the old checks remain.
+V24 has not been applied to Main by this cleanup.
+
+Tests: `python -m unittest discover -s tests -p 'test_incident*.py'`.
+Set `INCIDENT_TEST_SQL_SERVER` to a local SQL LocalDB instance to opt into the
+SQL migration/constraint proof. It creates and removes only its uniquely named
+disposable fixture database, rejects non-LocalDB servers, and never resets Main.
+
 ## V23 account activation (applied to Main on 10/12/2026)
 
 `FA26SE103_Database_V23_UserAccount_Activation.sql` adds no table. It extends

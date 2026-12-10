@@ -2134,7 +2134,7 @@ ALTER TABLE [dbo].[Floor]  WITH CHECK ADD  CONSTRAINT [CK_Floor_MapSize] CHECK  
 
 ALTER TABLE [dbo].[Floor] CHECK CONSTRAINT [CK_Floor_MapSize]
 
-ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Closure] CHECK  ((([status]=N'CANCELLED' OR [status]=N'DISMISSED' OR [status]=N'CLOSED') AND [closed_at] IS NOT NULL OR NOT ([status]=N'CANCELLED' OR [status]=N'DISMISSED' OR [status]=N'CLOSED') AND [closed_at] IS NULL))
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Closure] CHECK  ((([status]=N'DISMISSED' OR [status]=N'CLOSED') AND [closed_at] IS NOT NULL OR NOT ([status]=N'DISMISSED' OR [status]=N'CLOSED') AND [closed_at] IS NULL))
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Closure]
 
@@ -2142,7 +2142,7 @@ ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_MitigatedA
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_MitigatedAt]
 
-ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Reason] CHECK  ((NOT ([status]=N'CANCELLED' OR [status]=N'DISMISSED') OR [status_reason] IS NOT NULL AND len(ltrim(rtrim([status_reason])))>(0)))
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Reason] CHECK  ((NOT ([status]=N'DISMISSED') OR [status_reason] IS NOT NULL AND len(ltrim(rtrim([status_reason])))>(0)))
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Reason]
 
@@ -2154,7 +2154,7 @@ ALTER TABLE [dbo].[Incident] WITH CHECK ADD CONSTRAINT [CK_Incident_Source] CHEC
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Source]
 
-ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Status] CHECK  (([status]=N'CANCELLED' OR [status]=N'DISMISSED' OR [status]=N'CLOSED' OR [status]=N'PENDING_VERIFICATION' OR [status]=N'IN_HANDLING' OR [status]=N'DISPATCHED' OR [status]=N'DETECTED'))
+ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_Status] CHECK  (([status]=N'DISMISSED' OR [status]=N'CLOSED' OR [status]=N'PENDING_VERIFICATION' OR [status]=N'IN_HANDLING' OR [status]=N'DISPATCHED' OR [status]=N'DETECTED'))
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Status]
 
