@@ -1,5 +1,34 @@
 # Database migrations
 
+## V23 account activation (applied to Main on 10/12/2026)
+
+`FA26SE103_Database_V23_UserAccount_Activation.sql` adds no table. It extends
+`UserAccount.status` with `PENDING_ACTIVATION` and adds nullable temporary-password
+issuance/expiry timestamps plus invitation email status. Existing account values
+remain unchanged. Apply only after confirming the target database and a restorable
+backup; release the matching Backend/Frontend/Android flow in coordination.
+The script has been tested twice per disposable LocalDB fixture, not on shared data.
+
+V23 was subsequently applied to explicitly authorized Main `FA26SE103` on
+10/12/2026. The user explicitly waived backup for this application; no reset was
+run. A surrounding SQL transaction compared every original `UserAccount` column
+before/after and confirmed all 36 accounts unchanged. The three activation columns
+have the expected nullable types and all three constraints are enabled/trusted.
+Dev was not changed. Backend activation still requires its matching deployed
+release and the private server feature flag; schema application alone does not
+prove invitation delivery or web/Android acceptance.
+
+`Demo/FA26SE103_Database_Initial_Schema.sql` and
+`Setup/FA26SE103_Create_Schema.sql` include the same V23 columns/status/checks.
+After a full demo reset, V23 does not need to be reapplied separately. The reset
+still deletes all runtime data and restores the original demo dataset. Its seeded
+accounts remain `ACTIVE`, keep the existing fixed demo passwords and have null
+activation metadata: no invitation email or first-password change is required
+after each practice reset. Accounts subsequently created through Admin use the
+24-hour invitation flow. Resetting again removes those newly created accounts
+with the rest of the runtime data. Use V23 alone when upgrading an existing
+database whose data must be preserved.
+
 ## V22 multiple camera checkout coverage
 
 `FA26SE103_Database_V22_Checkout_Multi_Camera_ROI.sql` removes the old unique

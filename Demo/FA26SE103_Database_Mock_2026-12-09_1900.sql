@@ -6,6 +6,8 @@
 -- Recreates schema, reference catalogs/policies, and the Defense 1.1 demo dataset.
 -- After success, the results show the demo dates and fixed application logins for this demo.
 -- Camera streams, floor-plan uploads, and mobile push registration need the running application.
+-- Includes V23 activation fields. Seeded demo accounts remain ACTIVE with their fixed passwords;
+-- invitation/first-password setup applies only to accounts subsequently created through Admin.
 -- Current Backend still expects legacy nullable columns/index names; checks below forbid their obsolete Incident paths.
 -- Run as one script in one SQL Server session. Verify the selected database before execution.
 SET NOCOUNT ON;
@@ -921,6 +923,9 @@ CREATE TABLE [dbo].[UserAccount](
 	[phone] [nvarchar](30) NULL,
 	[code] [nvarchar](50) NOT NULL,
 	[specialty_id] [uniqueidentifier] NULL,
+	[temporary_password_issued_at] [datetime2](3) NULL,
+	[temporary_password_expires_at] [datetime2](3) NULL,
+	[invitation_email_status] [varchar](16) NULL,
  CONSTRAINT [PK_UserAccount] PRIMARY KEY CLUSTERED
 (
 	[user_id] ASC
@@ -2474,9 +2479,17 @@ ALTER TABLE [dbo].[TaskType]  WITH CHECK ADD  CONSTRAINT [CK_TaskType_SourceCate
 GO
 ALTER TABLE [dbo].[TaskType] CHECK CONSTRAINT [CK_TaskType_SourceCategory]
 GO
-ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [CK_UserAccount_Status] CHECK  (([status]=N'DISABLED' OR [status]=N'ACTIVE'))
+ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [CK_UserAccount_Status] CHECK (status IN ('ACTIVE','DISABLED','PENDING_ACTIVATION'))
 GO
 ALTER TABLE [dbo].[UserAccount] CHECK CONSTRAINT [CK_UserAccount_Status]
+GO
+ALTER TABLE dbo.UserAccount WITH CHECK ADD CONSTRAINT CK_UserAccount_TemporaryPassword CHECK (
+    (temporary_password_issued_at IS NULL AND temporary_password_expires_at IS NULL AND status <> 'PENDING_ACTIVATION')
+    OR (temporary_password_issued_at IS NOT NULL AND temporary_password_expires_at IS NOT NULL
+        AND temporary_password_expires_at > temporary_password_issued_at AND status IN ('PENDING_ACTIVATION','DISABLED')))
+GO
+ALTER TABLE dbo.UserAccount WITH CHECK ADD CONSTRAINT CK_UserAccount_InvitationEmail
+    CHECK(invitation_email_status IS NULL OR invitation_email_status IN ('PENDING','SENT','UNCONFIRMED'))
 GO
 ALTER TABLE [dbo].[UserDevice]  WITH CHECK ADD  CONSTRAINT [CK_UserDevice_Platform] CHECK  ((len(ltrim(rtrim([platform])))>(0)))
 GO

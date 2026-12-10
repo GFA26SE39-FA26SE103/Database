@@ -894,6 +894,9 @@ CREATE TABLE [dbo].[UserAccount](
 	[phone] [nvarchar](30) NULL,
 	[code] [nvarchar](50) NOT NULL,
 	[specialty_id] [uniqueidentifier] NULL,
+	[temporary_password_issued_at] [datetime2](3) NULL,
+	[temporary_password_expires_at] [datetime2](3) NULL,
+	[invitation_email_status] [varchar](16) NULL,
  CONSTRAINT [PK_UserAccount] PRIMARY KEY CLUSTERED
 (
 	[user_id] ASC
@@ -2447,9 +2450,17 @@ ALTER TABLE [dbo].[TaskType]  WITH CHECK ADD  CONSTRAINT [CK_TaskType_SourceCate
 
 ALTER TABLE [dbo].[TaskType] CHECK CONSTRAINT [CK_TaskType_SourceCategory]
 
-ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [CK_UserAccount_Status] CHECK  (([status]=N'DISABLED' OR [status]=N'ACTIVE'))
+ALTER TABLE [dbo].[UserAccount]  WITH CHECK ADD  CONSTRAINT [CK_UserAccount_Status] CHECK (status IN ('ACTIVE','DISABLED','PENDING_ACTIVATION'))
 
 ALTER TABLE [dbo].[UserAccount] CHECK CONSTRAINT [CK_UserAccount_Status]
+
+ALTER TABLE dbo.UserAccount WITH CHECK ADD CONSTRAINT CK_UserAccount_TemporaryPassword CHECK (
+    (temporary_password_issued_at IS NULL AND temporary_password_expires_at IS NULL AND status <> 'PENDING_ACTIVATION')
+    OR (temporary_password_issued_at IS NOT NULL AND temporary_password_expires_at IS NOT NULL
+        AND temporary_password_expires_at > temporary_password_issued_at AND status IN ('PENDING_ACTIVATION','DISABLED')))
+
+ALTER TABLE dbo.UserAccount WITH CHECK ADD CONSTRAINT CK_UserAccount_InvitationEmail
+    CHECK(invitation_email_status IS NULL OR invitation_email_status IN ('PENDING','SENT','UNCONFIRMED'))
 
 ALTER TABLE [dbo].[UserDevice]  WITH CHECK ADD  CONSTRAINT [CK_UserDevice_Platform] CHECK  ((len(ltrim(rtrim([platform])))>(0)))
 
