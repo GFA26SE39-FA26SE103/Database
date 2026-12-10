@@ -1,5 +1,14 @@
 # Database migrations
 
+## V23 account activation (prepared; not applied to Main/Dev)
+
+`FA26SE103_Database_V23_UserAccount_Activation.sql` adds no table. It extends
+`UserAccount.status` with `PENDING_ACTIVATION` and adds nullable temporary-password
+issuance/expiry timestamps plus invitation email status. Existing account values
+remain unchanged. Apply only after confirming the target database and a restorable
+backup; release the matching Backend/Frontend/Android flow in coordination.
+The script has been tested twice per disposable LocalDB fixture, not on shared data.
+
 ## V22 multiple camera checkout coverage
 
 `FA26SE103_Database_V22_Checkout_Multi_Camera_ROI.sql` removes the old unique
