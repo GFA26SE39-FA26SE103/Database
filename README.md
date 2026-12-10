@@ -9,6 +9,17 @@ remain unchanged. Apply only after confirming the target database and a restorab
 backup; release the matching Backend/Frontend/Android flow in coordination.
 The script has been tested twice per disposable LocalDB fixture, not on shared data.
 
+`Demo/FA26SE103_Database_Initial_Schema.sql` and
+`Setup/FA26SE103_Create_Schema.sql` include the same V23 columns/status/checks.
+After a full demo reset, V23 does not need to be reapplied separately. The reset
+still deletes all runtime data and restores the original demo dataset. Its seeded
+accounts remain `ACTIVE`, keep the existing fixed demo passwords and have null
+activation metadata: no invitation email or first-password change is required
+after each practice reset. Accounts subsequently created through Admin use the
+24-hour invitation flow. Resetting again removes those newly created accounts
+with the rest of the runtime data. Use V23 alone when upgrading an existing
+database whose data must be preserved.
+
 ## V22 multiple camera checkout coverage
 
 `FA26SE103_Database_V22_Checkout_Multi_Camera_ROI.sql` removes the old unique
