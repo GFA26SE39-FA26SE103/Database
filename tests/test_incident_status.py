@@ -13,6 +13,15 @@ def constraint(sql, name):
 
 
 class IncidentStatusTests(unittest.TestCase):
+    def test_unused_zone_metric_is_absent_but_operational_measurements_remain(self):
+        for path in SCRIPTS:
+            with self.subTest(script=path.name):
+                sql = path.read_text(encoding="utf-8-sig")
+                self.assertFalse("ZoneMetric" in sql, f"Unused ZoneMetric DDL remains in {path.name}")
+                for name in ("Zone", "Camera", "OperationalEvent"):
+                    self.assertTrue(f"CREATE TABLE [dbo].[{name}]" in sql, f"Missing {name} in {path.name}")
+                self.assertTrue("[metric_value] [decimal](18, 4)" in sql, f"Missing operational measurement in {path.name}")
+
     def test_incident_status_catalog_excludes_cancelled(self):
         for path in SCRIPTS:
             with self.subTest(script=path.name):

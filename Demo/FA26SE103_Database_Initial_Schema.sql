@@ -1012,24 +1012,7 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-CREATE TABLE [dbo].[ZoneMetric](
-	[metric_id] [uniqueidentifier] NOT NULL,
-	[zone_id] [uniqueidentifier] NOT NULL,
-	[camera_id] [uniqueidentifier] NULL,
-	[metric_type] [nvarchar](100) NOT NULL,
-	[metric_value] [decimal](18, 4) NOT NULL,
-	[unit] [nvarchar](60) NOT NULL,
-	[period_start] [datetime2](3) NOT NULL,
-	[period_end] [datetime2](3) NOT NULL,
-	[metadata_json] [nvarchar](max) NULL,
-	[created_at] [datetime2](3) NOT NULL,
-	[config_version] [int] NULL,
- CONSTRAINT [PK_ZoneMetric] PRIMARY KEY CLUSTERED
-(
-	[metric_id] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
-GO
+
 SET ANSI_PADDING ON
 GO
 CREATE NONCLUSTERED INDEX [IX_AuditLog_Entity] ON [dbo].[AuditLog]
@@ -1404,13 +1387,7 @@ CREATE NONCLUSTERED INDEX [IX_Zone_FloorId] ON [dbo].[Zone]
 GO
 SET ANSI_PADDING ON
 GO
-CREATE NONCLUSTERED INDEX [IX_ZoneMetric_Zone_Type_Period] ON [dbo].[ZoneMetric]
-(
-	[zone_id] ASC,
-	[metric_type] ASC,
-	[period_start] DESC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
+
 ALTER TABLE [dbo].[AuditLog] ADD  CONSTRAINT [DF_AuditLog_Id]  DEFAULT (newsequentialid()) FOR [audit_log_id]
 GO
 ALTER TABLE [dbo].[AuditLog] ADD  CONSTRAINT [DF_AuditLog_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
@@ -1669,10 +1646,8 @@ ALTER TABLE [dbo].[ZoneAdjacency] ADD  CONSTRAINT [DF_ZoneAdjacency_Id]  DEFAULT
 GO
 ALTER TABLE [dbo].[ZoneAdjacency] ADD  CONSTRAINT [DF_ZoneAdjacency_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
 GO
-ALTER TABLE [dbo].[ZoneMetric] ADD  CONSTRAINT [DF_ZoneMetric_Id]  DEFAULT (newsequentialid()) FOR [metric_id]
-GO
-ALTER TABLE [dbo].[ZoneMetric] ADD  CONSTRAINT [DF_ZoneMetric_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
-GO
+
+
 ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [FK_AuditLog_User] FOREIGN KEY([user_id])
 REFERENCES [dbo].[UserAccount] ([user_id])
 GO
@@ -2078,16 +2053,10 @@ REFERENCES [dbo].[Zone] ([zone_id])
 GO
 ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [FK_ZoneAdjacency_Zone]
 GO
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [FK_ZoneMetric_Camera] FOREIGN KEY([camera_id])
-REFERENCES [dbo].[Camera] ([camera_id])
-GO
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [FK_ZoneMetric_Camera]
-GO
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [FK_ZoneMetric_Zone] FOREIGN KEY([zone_id])
-REFERENCES [dbo].[Zone] ([zone_id])
-GO
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [FK_ZoneMetric_Zone]
-GO
+
+
+
+
 ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [CK_AuditLog_NewJson] CHECK  (([new_values_json] IS NULL OR isjson([new_values_json])=(1)))
 GO
 ALTER TABLE [dbo].[AuditLog] CHECK CONSTRAINT [CK_AuditLog_NewJson]
@@ -2516,18 +2485,12 @@ ALTER TABLE [dbo].[ZoneAdjacency]  WITH CHECK ADD  CONSTRAINT [CK_ZoneAdjacency_
 GO
 ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZones]
 GO
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_ConfigVersion] CHECK  (([config_version] IS NULL OR [config_version]>(0)))
-GO
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_ConfigVersion]
-GO
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_Json] CHECK  (([metadata_json] IS NULL OR isjson([metadata_json])=(1)))
-GO
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_Json]
-GO
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_Period] CHECK  (([period_end]>=[period_start]))
-GO
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_Period]
-GO
+
+
+
+
+
+
 
 -- Reference-data snapshot from FA26SE103_Dev (source selection supplied by the team).
 -- Seed contains catalog/policy rows only; no users, credentials, or operational records.

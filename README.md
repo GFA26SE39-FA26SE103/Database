@@ -1,5 +1,41 @@
 # Database migrations
 
+## V25 remove unused ZoneMetric (Main applied 11/12/2026)
+
+`FA26SE103_Database_V25_Remove_Unused_ZoneMetric.sql` removes only an empty,
+externally unreferenced `dbo.ZoneMetric`. It refuses nonempty tables, incoming
+FKs, SQL/module/synonym dependencies, unreadable SQL modules, triggers, explicit
+table permissions and tracked/replicated/temporal tables. Its defaults, index,
+checks and two outgoing FKs are owned by ZoneMetric; removing them does not delete
+Camera or Zone rows. An absent table is a no-op.
+
+The default is a rollback-only preflight. Inspect the target, preserve its schema,
+and review external consumers/jobs before setting this flag in the same session:
+
+```sql
+EXEC sys.sp_set_session_context @key=N'AllowZoneMetricDrop', @value=1;
+-- Then run FA26SE103_Database_V25_Remove_Unused_ZoneMetric.sql.
+```
+
+Main `FA26SE103` was explicitly authorized and updated on 11/12/2026 after
+confirming zero metric rows, no incoming FK or SQL/module/synonym/trigger use, and
+valid metadata access. SQL Agent jobs were not readable by the connection; the
+user explicitly confirmed there were no jobs/external consumers using this table.
+The captured empty-table recovery DDL was restored in LocalDB and its columns,
+defaults, checks, indexes and outgoing FKs matched Main before removal. The other
+tables' column definitions and partition row counts matched immediately before
+and after the drop. No shared reset, seed execution or other table write was run.
+
+Both current demo seeds and `Setup/FA26SE103_Create_Schema.sql` no longer create
+ZoneMetric or its dependent DDL. Historical migration/backup files are unchanged.
+The Backend EF model, scaffold table list and monitoring SQL proof tool match this
+removal. OperationalEvent measurements and Analytics sources are unchanged.
+
+Validation: seven Python contract/migration tests passed, including blocked data,
+FK, view, dynamic-SQL and synonym cases, dry run and repeated application. Both
+demo scripts and the initializer also executed successfully in three disposable
+LocalDB databases. Use the test command below; no extra test workbook is required.
+
 ## V24 remove unused Incident cancellation
 
 `FA26SE103_Database_V24_Remove_Incident_Cancelled.sql` removes `CANCELLED` from

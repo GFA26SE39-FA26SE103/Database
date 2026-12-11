@@ -986,23 +986,7 @@ SET ANSI_NULLS ON
 
 SET QUOTED_IDENTIFIER ON
 
-CREATE TABLE [dbo].[ZoneMetric](
-	[metric_id] [uniqueidentifier] NOT NULL,
-	[zone_id] [uniqueidentifier] NOT NULL,
-	[camera_id] [uniqueidentifier] NULL,
-	[metric_type] [nvarchar](100) NOT NULL,
-	[metric_value] [decimal](18, 4) NOT NULL,
-	[unit] [nvarchar](60) NOT NULL,
-	[period_start] [datetime2](3) NOT NULL,
-	[period_end] [datetime2](3) NOT NULL,
-	[metadata_json] [nvarchar](max) NULL,
-	[created_at] [datetime2](3) NOT NULL,
-	[config_version] [int] NULL,
- CONSTRAINT [PK_ZoneMetric] PRIMARY KEY CLUSTERED
-(
-	[metric_id] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+
 
 SET ANSI_PADDING ON
 
@@ -1378,12 +1362,7 @@ CREATE NONCLUSTERED INDEX [IX_Zone_FloorId] ON [dbo].[Zone]
 
 SET ANSI_PADDING ON
 
-CREATE NONCLUSTERED INDEX [IX_ZoneMetric_Zone_Type_Period] ON [dbo].[ZoneMetric]
-(
-	[zone_id] ASC,
-	[metric_type] ASC,
-	[period_start] DESC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+
 
 ALTER TABLE [dbo].[AuditLog] ADD  CONSTRAINT [DF_AuditLog_Id]  DEFAULT (newsequentialid()) FOR [audit_log_id]
 
@@ -1643,9 +1622,9 @@ ALTER TABLE [dbo].[ZoneAdjacency] ADD  CONSTRAINT [DF_ZoneAdjacency_Id]  DEFAULT
 
 ALTER TABLE [dbo].[ZoneAdjacency] ADD  CONSTRAINT [DF_ZoneAdjacency_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
 
-ALTER TABLE [dbo].[ZoneMetric] ADD  CONSTRAINT [DF_ZoneMetric_Id]  DEFAULT (newsequentialid()) FOR [metric_id]
 
-ALTER TABLE [dbo].[ZoneMetric] ADD  CONSTRAINT [DF_ZoneMetric_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
+
+
 
 ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [FK_AuditLog_User] FOREIGN KEY([user_id])
 REFERENCES [dbo].[UserAccount] ([user_id])
@@ -2052,15 +2031,13 @@ REFERENCES [dbo].[Zone] ([zone_id])
 
 ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [FK_ZoneAdjacency_Zone]
 
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [FK_ZoneMetric_Camera] FOREIGN KEY([camera_id])
-REFERENCES [dbo].[Camera] ([camera_id])
 
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [FK_ZoneMetric_Camera]
 
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [FK_ZoneMetric_Zone] FOREIGN KEY([zone_id])
-REFERENCES [dbo].[Zone] ([zone_id])
 
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [FK_ZoneMetric_Zone]
+
+
+
+
 
 ALTER TABLE [dbo].[AuditLog]  WITH CHECK ADD  CONSTRAINT [CK_AuditLog_NewJson] CHECK  (([new_values_json] IS NULL OR isjson([new_values_json])=(1)))
 
@@ -2490,17 +2467,17 @@ ALTER TABLE [dbo].[ZoneAdjacency]  WITH CHECK ADD  CONSTRAINT [CK_ZoneAdjacency_
 
 ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZones]
 
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_ConfigVersion] CHECK  (([config_version] IS NULL OR [config_version]>(0)))
 
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_ConfigVersion]
 
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_Json] CHECK  (([metadata_json] IS NULL OR isjson([metadata_json])=(1)))
 
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_Json]
 
-ALTER TABLE [dbo].[ZoneMetric]  WITH CHECK ADD  CONSTRAINT [CK_ZoneMetric_Period] CHECK  (([period_end]>=[period_start]))
 
-ALTER TABLE [dbo].[ZoneMetric] CHECK CONSTRAINT [CK_ZoneMetric_Period]
+
+
+
+
+
+
 
 
     -- Bootstrap reference data only.

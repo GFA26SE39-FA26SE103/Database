@@ -98,6 +98,35 @@ INSERT dbo.Incident VALUES (NEWID(), 'CLOSED', '2026-12-01', NULL),
                 self.sql("\n".join(constraint(path.read_text(encoding="utf-8-sig"), name) for name in NAMES))
                 self.assert_status_contract()
 
+    def test_zone_metric_removal_is_guarded_dry_run_and_rerunnable(self):
+        migration = (ROOT / "FA26SE103_Database_V25_Remove_Unused_ZoneMetric.sql").read_text(encoding="utf-8-sig")
+        apply = "EXEC sys.sp_set_session_context @key=N'AllowZoneMetricDrop', @value=1;\n" + migration
+        self.sql("CREATE TABLE dbo.ZoneMetric (metric_id int NOT NULL PRIMARY KEY, metric_value decimal(18,4));")
+        self.sql("INSERT dbo.ZoneMetric VALUES (1,3.5);")
+        self.assertIn("contains data", self.sql(apply, succeeds=False))
+        self.assertEqual("1", self.sql("SELECT COUNT(*) FROM dbo.ZoneMetric;").strip())
+        self.sql("DELETE FROM dbo.ZoneMetric;")
+        self.sql("CREATE TABLE dbo.MetricReference (metric_id int REFERENCES dbo.ZoneMetric(metric_id));")
+        self.assertIn("inbound foreign keys", self.sql(apply, succeeds=False))
+        self.sql("DROP TABLE dbo.MetricReference;")
+        self.sql("EXEC(N'CREATE VIEW dbo.MetricReader AS SELECT metric_value FROM dbo.ZoneMetric;');")
+        self.assertIn("SQL dependencies", self.sql(apply, succeeds=False))
+        self.sql("DROP VIEW dbo.MetricReader;")
+        self.sql("EXEC(N'CREATE PROCEDURE dbo.DynamicMetricReader AS EXEC(N''SELECT * FROM dbo.ZoneMetric'');');")
+        self.assertIn("SQL module", self.sql(apply, succeeds=False))
+        self.sql("DROP PROCEDURE dbo.DynamicMetricReader;")
+        self.sql("CREATE SYNONYM dbo.MetricAlias FOR dbo.ZoneMetric;")
+        self.assertIn("synonym", self.sql(apply, succeeds=False))
+        self.sql("DROP SYNONYM dbo.MetricAlias;")
+        self.sql("ALTER TABLE dbo.ZoneMetric ADD CONSTRAINT CK_Metric_Value CHECK (metric_value>=0);")
+        self.assertIn("dry run only", self.sql(migration))
+        self.assertEqual("1", self.sql("SELECT COUNT(*) FROM sys.tables WHERE name='ZoneMetric';").strip())
+        before = self.sql("SELECT * FROM dbo.Incident ORDER BY incident_id FOR JSON PATH;")
+        self.sql(apply)
+        self.assertEqual("0", self.sql("SELECT COUNT(*) FROM sys.tables WHERE name='ZoneMetric';").strip())
+        self.assertEqual(before, self.sql("SELECT * FROM dbo.Incident ORDER BY incident_id FOR JSON PATH;"))
+        self.sql(apply)
+
 
 if __name__ == "__main__":
     unittest.main()
