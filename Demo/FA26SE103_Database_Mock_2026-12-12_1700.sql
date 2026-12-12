@@ -2673,9 +2673,9 @@ BEGIN TRY
     VALUES (@DemoStoreId, 'DEMO-MAIN', N'Riverside Supermarket', N'Riverside district', 'ACTIVE', @DemoNow, @DemoNow);
 
     INSERT dbo.Floor (floor_id, supermarket_id, floor_number, name, map_asset_url, map_width, map_height, created_at, updated_at)
-    VALUES (@RetailFloorId, @DemoStoreId, 1, N'First Floor',
+    VALUES (@RetailFloorId, @DemoStoreId, 1, N'Retail & Checkout',
             N'https://supermarket-api.kitsuracloud.com/api/floors/ae4e2bca-d3e9-45a2-be17-07e3d1d36ac8/map?v=cld1%3Av5ydvdcv%3Aae4e2bcad3e945a2be1707e3d1d36ac8%3Ae8474578dbf9c7627857593db45fbd70%3Ajpg', NULL, NULL, @DemoNow, @DemoNow),
-           (@SupportFloorId, @DemoStoreId, 3, N'Third Floor',
+           (@SupportFloorId, @DemoStoreId, 3, N'Staff & Operations',
             N'https://supermarket-api.kitsuracloud.com/api/floors/76fe662d-9209-4c08-a1f4-7dc4d4be8728/map?v=cld1%3Av5ydvdcv%3A76fe662d92094c08a1f47dc4d4be8728%3A8107ce34e9d9ebd1710d2da92f937815%3Apng', 1573, 1000, @DemoNow, @DemoNow);
     IF @@ROWCOUNT <> 2 THROW 51242, 'Expected two demo floors with their uploaded maps.', 1;
 
