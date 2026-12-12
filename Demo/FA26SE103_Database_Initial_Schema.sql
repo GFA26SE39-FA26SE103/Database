@@ -892,7 +892,8 @@ CREATE TABLE [dbo].[TaskType](
 	[code] [nvarchar](100) NOT NULL,
 	[name] [nvarchar](200) NOT NULL,
 	[description] [nvarchar](1000) NULL,
-	[required_specialty_id] [uniqueidentifier] NOT NULL,
+	[required_specialty_id] [uniqueidentifier] NULL,
+	[status] [nvarchar](20) NOT NULL CONSTRAINT [DF_TaskType_Status] DEFAULT (N'ACTIVE') CONSTRAINT [CK_TaskType_Status] CHECK ([status] IN (N'ACTIVE', N'INACTIVE')),
 	[source_category] [nvarchar](200) NOT NULL,
  CONSTRAINT [PK_TaskType] PRIMARY KEY CLUSTERED
 (
@@ -2555,10 +2556,9 @@ BEGIN TRY
     INSERT dbo.[TaskType] ([task_type_id], [code], [name], [description], [required_specialty_id], [source_category])
     SELECT [task_type_id], [code], [name], [description], [required_specialty_id], [source_category]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"task_type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-01","name":"Open Additional Checkout","description":"Open and operate an additional checkout to reduce a long queue.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Long Queue"},{"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-02","name":"Support Checkout Service","description":"Assist checkout service to reduce excessive customer waiting time.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Excessive Waiting Time"},{"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-03","name":"Redirect Customer Flow","description":"Redirect customers to reduce congestion and maintain safe movement.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding / Congestion"},{"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-04","name":"Manage Congested Access","description":"Secure and manage access around a congested area.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding / Congestion"},{"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-05","name":"Reinforce Checkout Capacity","description":"Reinforce active checkout capacity when service capacity is insufficient.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Checkout Capacity Issue"},{"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-06","name":"Clean Liquid Spill","description":"Contain and clean a confirmed liquid spill using approved safety procedures.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Spills"},{"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","code":"T' +
-        N'T-07","name":"Repair Electrical Equipment","description":"Inspect and repair an electrical equipment fault within qualified responsibility.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"9AC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-08","name":"Repair Plumbing Equipment","description":"Inspect and repair a plumbing equipment fault within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-09","name":"Repair General Equipment","description":"Inspect and repair a general mechanical equipment fault.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-10","name":"Remove Pathway Obstruction","description":"Remove or safely control an obstruction affecting a customer or staff pathway.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Pathway Obstruction"},{"task_type_id":"AFC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-11","name":"Clean Affected Area","description":"Clean and restore an area reported for a cleanliness problem.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Cleanliness Problems"},{"task_type_id":"B6C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-12","name":"Isolate Hazardous Area","description":"Isolate access to a confirmed hazardous area before corrective work proceeds.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"BDC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-13","name":"Resolve Electrical ' +
-        N'Hazard","description":"Correct a confirmed electrical hazard after the area is safely isolated.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"C4C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-14","name":"Resolve Plumbing Hazard","description":"Correct a confirmed plumbing hazard within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"CBC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-15","name":"Resolve Mechanical Hazard","description":"Correct a confirmed mechanical hazard within qualified responsibility.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"D2C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-16","name":"Respond to Fallen Person","description":"Secure the scene, assess immediate safety and notify the Operator; request qualified emergency assistance when indicated.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"}]')
+        N'T-07","name":"Repair Electrical Equipment","description":"Inspect and repair an electrical equipment fault within qualified responsibility.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"9AC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-08","name":"Repair Plumbing Equipment","description":"Inspect and repair a plumbing equipment fault within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-09","name":"Repair General Equipment","description":"Inspect and repair a general mechanical equipment fault.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-10","name":"Remove Pathway Obstruction","description":"Remove or safely control an obstruction affecting a customer or staff pathway.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Pathway Obstruction"},{"task_type_id":"AFC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-11","name":"Clean Affected Area","description":"Clean and restore an area reported for a cleanliness problem.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Cleanliness Problems"},{"task_type_id":"D2C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-12","name":"Respond to Fallen Person","description":"Secure the scene, assess immediate safety and notify the Operator; request qualified emergency assistance when indicated.","required_specialty_id":null,"source_category":"Safety Hazards"}]')
     WITH ([task_type_id] uniqueidentifier '$.task_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [required_specialty_id] uniqueidentifier '$.required_specialty_id', [source_category] nvarchar(max) '$.source_category');
-    IF (SELECT COUNT(*) FROM dbo.[TaskType]) <> 16 THROW 51234, 'Seed count mismatch for TaskType.', 1;
+    IF (SELECT COUNT(*) FROM dbo.[TaskType]) <> 12 THROW 51234, 'Seed count mismatch for TaskType.', 1;
     INSERT dbo.[OperationalEventType] ([event_type_id], [code], [name], [description], [measurement_type], [status])
     SELECT [event_type_id], [code], [name], [description], [measurement_type], [status]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"event_type_id":"A976BFD1-125B-4EEC-96FF-0B1A94B15F9F","code":"CHECKOUT_CAPACITY","name":"Checkout Capacity Issue","description":null,"measurement_type":"CHECKOUT_CAPACITY","status":"ACTIVE"},{"event_type_id":"5408F066-5F5C-47EB-A175-136E889F5DDF","code":"CONGESTION","name":"Overcrowding / Congestion","description":null,"measurement_type":"CROWD_DENSITY","status":"ACTIVE"},{"event_type_id":"DDE08EA2-42FC-4B62-9A94-53389FC4367E","code":"LONG_QUEUE","name":"Long Queue","description":null,"measurement_type":"QUEUE_LENGTH","status":"ACTIVE"},{"event_type_id":"105F035D-703E-4B15-AB8A-5B6CAD7F0FEA","code":"EXCESSIVE_WAIT","name":"Excessive Waiting Time","description":null,"measurement_type":"WAITING_TIME","status":"ACTIVE"}]')
@@ -2566,17 +2566,69 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[OperationalEventType]) <> 4 THROW 51234, 'Seed count mismatch for OperationalEventType.', 1;
     INSERT dbo.[IncidentType] ([incident_type_id], [code], [name], [description], [requires_before_photo], [status])
     SELECT [incident_type_id], [code], [name], [description], [requires_before_photo], [status]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill / Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","code":"SAFETY_HAZARD","name":"Safety Hazard","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"17C8423E-F36B-1410-8EA1-00A58C1F9867","code":"OTHER_OPERATIONAL_ISSUE","name":"Other Operational Issue","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"B4DF433E-F36B-1410-8EA4-00A58C1F9867","code":"FALLEN_PERSON","name":"Fallen Person","description":"A person detected lying on the floor by the approved Fallen Person AI. Created directly from the validated detection.","requires_before_photo":false,"status":"ACTIVE"}]')
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill / Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"B4DF433E-F36B-1410-8EA4-00A58C1F9867","code":"FALLEN_PERSON","name":"Fallen Person","description":"A person detected lying on the floor by the approved Fallen Person AI. Created directly from the validated detection.","requires_before_photo":false,"status":"ACTIVE"}]')
     WITH ([incident_type_id] uniqueidentifier '$.incident_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [requires_before_photo] bit '$.requires_before_photo', [status] nvarchar(max) '$.status');
-    IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 7 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
+    IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 5 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
+
+    CREATE TABLE dbo.IncidentTypeTaskType (
+        incident_type_id uniqueidentifier NOT NULL REFERENCES dbo.IncidentType(incident_type_id),
+        task_type_id uniqueidentifier NOT NULL REFERENCES dbo.TaskType(task_type_id),
+        CONSTRAINT PK_IncidentTypeTaskType PRIMARY KEY (incident_type_id, task_type_id)
+    );
+    CREATE INDEX IX_IncidentTypeTaskType_Task ON dbo.IncidentTypeTaskType(task_type_id);
+    INSERT dbo.IncidentTypeTaskType (incident_type_id, task_type_id)
+    SELECT p.incident_type_id, t.task_type_id
+    FROM (VALUES
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-06'),
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-07'),
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-08'),
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-09'),
+        ('EQUIPMENT_MALFUNCTION', 'TT-07'),
+        ('EQUIPMENT_MALFUNCTION', 'TT-08'),
+        ('EQUIPMENT_MALFUNCTION', 'TT-09'),
+        ('PATHWAY_OBSTRUCTION', 'TT-10'),
+        ('CLEANLINESS_ISSUE', 'TT-11'),
+        ('FALLEN_PERSON', 'TT-12')
+    ) m(parent_code, task_code)
+    JOIN dbo.IncidentType p ON p.code = m.parent_code
+    JOIN dbo.TaskType t ON t.code = m.task_code;
+    IF (SELECT COUNT(*) FROM dbo.IncidentTypeTaskType) <> 10
+        THROW 52701, 'Missing or ambiguous IncidentTypeTaskType seed data.', 1;
+
+    CREATE TABLE dbo.OperationalEventTypeTaskType (
+        event_type_id uniqueidentifier NOT NULL REFERENCES dbo.OperationalEventType(event_type_id),
+        task_type_id uniqueidentifier NOT NULL REFERENCES dbo.TaskType(task_type_id),
+        CONSTRAINT PK_OperationalEventTypeTaskType PRIMARY KEY (event_type_id, task_type_id)
+    );
+    CREATE INDEX IX_OperationalEventTypeTaskType_Task ON dbo.OperationalEventTypeTaskType(task_type_id);
+    INSERT dbo.OperationalEventTypeTaskType (event_type_id, task_type_id)
+    SELECT p.event_type_id, t.task_type_id
+    FROM (VALUES
+        ('LONG_QUEUE', 'TT-01'),
+        ('EXCESSIVE_WAIT', 'TT-02'),
+        ('CONGESTION', 'TT-03'),
+        ('CONGESTION', 'TT-04'),
+        ('CHECKOUT_CAPACITY', 'TT-05')
+    ) m(parent_code, task_code)
+    JOIN dbo.OperationalEventType p ON p.code = m.parent_code
+    JOIN dbo.TaskType t ON t.code = m.task_code;
+    IF (SELECT COUNT(*) FROM dbo.OperationalEventTypeTaskType) <> 5
+        THROW 52701, 'Missing or ambiguous OperationalEventTypeTaskType seed data.', 1;
+
     INSERT dbo.[SLAPolicy] ([policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version])
     SELECT [policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"policy_id":"D9C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E0C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E7C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"EEC1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F5C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_' +
-        N'type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C5BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C7BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C9BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CBBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CDBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,' +
-        N'"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CFBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D1BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"9AC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D5BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D7BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"AFC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"' +
-        N'policy_id":"BBDF433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"B4DF433E-F36B-1410-8EA4-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","problem_domain":"OPERATIONAL_EVENT","event_type_id":"A976BFD1-125B-4EEC-96FF-0B1A94B15F9F","incident_type_id":null,"task_type_id":null,"priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","problem_domain":"OPERATIONAL_EVENT","event_type_id":"5408F066-5F5C-47EB-A175-136E889F5DDF","incident_type_id":null,"task_type_id":null,"priority_code":"HIGH","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","problem_domain":"OPERATIONAL_EVENT","event_type_id":"DDE08EA2-42FC-4B62-9A94-53389FC4367E","incident_type_id":null,"task_type_id":null,"priority_code":"HIGH","response_target_sec":120,"resolution_target_sec":1200,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":6},{"policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","problem_domain":"OPERATIONAL_EVENT","event_type_id":"105F035D-703E-4B15-AB8A-5B6CAD7F0FEA","incident_type_id":null,"task_type_id":null,"priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1}]')
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"policy_id":"D9C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E0C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E7C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F5C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_' +
+        N'type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C5BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C7BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C9BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CBBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CDBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolut' +
+        N'ion_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"CFBD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D1BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"9AC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D5BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"D7BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_type_id":"AFC1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_i' +
+        N'd":"BBDF433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"B4DF433E-F36B-1410-8EA4-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","problem_domain":"OPERATIONAL_EVENT","event_type_id":"A976BFD1-125B-4EEC-96FF-0B1A94B15F9F","incident_type_id":null,"task_type_id":null,"priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","problem_domain":"OPERATIONAL_EVENT","event_type_id":"5408F066-5F5C-47EB-A175-136E889F5DDF","incident_type_id":null,"task_type_id":null,"priority_code":"HIGH","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","problem_domain":"OPERATIONAL_EVENT","event_type_id":"DDE08EA2-42FC-4B62-9A94-53389FC4367E","incident_type_id":null,"task_type_id":null,"priority_code":"HIGH","response_target_sec":120,"resolution_target_sec":1200,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":6},{"policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","problem_domain":"OPERATIONAL_EVENT","event_type_id":"105F035D-703E-4B15-AB8A-5B6CAD7F0FEA","incident_type_id":null,"task_type_id":null,"priority_code":"MEDIUM","response_target_sec":300,"resolution_target_sec":3600,"offer_timeout_sec":60,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E424B732-535A-43DF-9A77-034281DCB156","problem_domain":"STANDALONE_TASK","event_type_id":null,"i' +
+        N'ncident_type_id":null,"task_type_id":"D2C1423E-F36B-1410-8EA3-00A58C1F9867","priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1}]')
     WITH ([policy_id] uniqueidentifier '$.policy_id', [problem_domain] nvarchar(max) '$.problem_domain', [event_type_id] uniqueidentifier '$.event_type_id', [incident_type_id] uniqueidentifier '$.incident_type_id', [task_type_id] uniqueidentifier '$.task_type_id', [priority_code] nvarchar(max) '$.priority_code', [response_target_sec] int '$.response_target_sec', [resolution_target_sec] int '$.resolution_target_sec', [offer_timeout_sec] int '$.offer_timeout_sec', [warning_percent] int '$.warning_percent', [is_enabled] bit '$.is_enabled', [version] int '$.version');
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicy]) <> 21 THROW 51234, 'Seed count mismatch for SLAPolicy.', 1;
+    IF EXISTS (
+        SELECT t.task_type_id FROM dbo.TaskType t
+        LEFT JOIN dbo.SLAPolicy p ON p.task_type_id = t.task_type_id AND p.problem_domain = 'STANDALONE_TASK' AND p.is_enabled = 1
+        GROUP BY t.task_type_id HAVING COUNT(p.policy_id) <> 1
+    ) THROW 51234, 'Each demo task type needs one enabled standalone policy.', 1;
     INSERT dbo.[SLAPolicyAction] ([action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled])
     SELECT [action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"action_id":"12876E6D-F13C-468C-9864-5C148617D07B","policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{\"title\":null,\"instructions\":null,\"taskTypeCode\":null}","is_enabled":true},{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"B70187DD-2228-457A-97D7-7CBEF86C4E03","policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"title\":null,\"instructions\":null,\"taskTypeCode\":\"TT-01\"}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-05\"}","is_enabled":true},{"action_id":"990ECD77-37CD-4608-A727-A51E0E66C0EE","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_r' +
@@ -2624,7 +2676,8 @@ BEGIN TRY
             N'https://supermarket-api.kitsuracloud.com/api/floors/76fe662d-9209-4c08-a1f4-7dc4d4be8728/map?v=cld1%3Av5ydvdcv%3A76fe662d92094c08a1f47dc4d4be8728%3A8107ce34e9d9ebd1710d2da92f937815%3Apng', 1573, 1000, @DemoNow, @DemoNow);
     IF @@ROWCOUNT <> 2 THROW 51242, 'Expected two demo floors with their uploaded maps.', 1;
 
-    -- Demo layout captured from Main. Rectangle bounds use normalized map coordinates.
+    -- Demo layout from Main, including General Merchandise for the live assignment.
+    -- Rectangle bounds use normalized map coordinates.
     INSERT dbo.Zone (zone_id, floor_id, code, name, zone_type, map_polygon, status, created_at, updated_at, color_hex, area_m2, min_staff)
     SELECT z.zone_id, z.floor_id, z.code, z.name, z.zone_type,
            (SELECT p.x AS [X], p.y AS [Y]
@@ -2637,6 +2690,10 @@ BEGIN TRY
          0.34027343596191134, 0.5843577856138671, 0.43022378240562553, 0.8290358073104884),
         ('80c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-2', N'Checkout 2', 'CHECKOUT', 'ACTIVE', '#2563EB', NULL, 0,
          0.4334990917559756, 0.5824025423800873, 0.5136731068045356, 0.8270805640767086),
+        ('0263e305-aeb4-4fc7-8725-48f88bcf9d7a', @RetailFloorId, 'D1-CHECKOUT-3', N'Checkout 3', 'CHECKOUT', 'ACTIVE', '#3B82F6', 10, 0,
+         0.5167805509004715, 0.5826713894435482, 0.6068987056982099, 0.8300134624918651),
+        ('0fc6deb9-e193-48b5-afdf-67b9ffea3c04', @RetailFloorId, 'D1-CHECKOUT-4', N'Checkout 4', 'CHECKOUT', 'ACTIVE', '#3B82F6', 10, 0,
+         0.6100061497941458, 0.5826713894435482, 0.6982597926140107, 0.8339239489594248),
         ('82c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-AISLE', N'Household Aisle', 'STORE_AISLE', 'ACTIVE', '#22C55E', NULL, 0,
          0.41236788013955616, 0.18608951353244024, 0.5310751806644282, 0.5523646270408215),
         ('88c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-ENTRANCE', N'Store Entrance', 'ENTRANCE', 'ACTIVE', '#14B8A6', NULL, 0,
@@ -2670,7 +2727,7 @@ BEGIN TRY
         ('5dd37942-10d8-44f4-bcf9-f36e0eeb8f4f', @SupportFloorId, 'STOCKROOM', N'Stockroom', 'STAFF_SERVICE', 'ACTIVE', '#EC4899', 20, 0,
          0.8001863715372414, 0.0755185744128685, 0.9735859854794757, 0.5594335861861108)
     ) z(zone_id, floor_id, code, name, zone_type, status, color, area_m2, min_staff, left_x, top_y, right_x, bottom_y);
-    IF @@ROWCOUNT <> 18 THROW 51243, 'Expected 18 demo zones from the saved layout.', 1;
+    IF @@ROWCOUNT <> 20 THROW 51243, 'Expected 20 demo zones from the saved layout.', 1;
 
     -- Store each pair in both directions, as the zone-adjacency API does.
     INSERT dbo.ZoneAdjacency (zone_id, adjacent_zone_id, created_at)
@@ -2678,6 +2735,13 @@ BEGIN TRY
     FROM (VALUES
         ('D1-AISLE', 'D1-CHECKOUT-1'),
         ('D1-AISLE', 'D1-CHECKOUT-2'),
+        ('D1-AISLE', 'D1-CHECKOUT-3'),
+        ('D1-CHECKOUT-1', 'D1-CHECKOUT-3'),
+        ('D1-CHECKOUT-2', 'D1-CHECKOUT-3'),
+        ('D1-CHECKOUT-3', 'D1-CHECKOUT-4'),
+        ('D1-CHECKOUT-3', 'D1-PRODUCE'),
+        ('D1-CHECKOUT-3', 'GENERAL-MERCHANDISE'),
+        ('GENERAL-MERCHANDISE', 'D1-STORAGE'),
         ('D1-AISLE', 'D1-DAIRY'),
         ('D1-BAKERY', 'D1-ENTRANCE'),
         ('D1-BAKERY', 'D1-PRODUCE'),
@@ -2694,7 +2758,7 @@ BEGIN TRY
     JOIN dbo.Zone a ON a.code = pair.left_code
     JOIN dbo.Zone b ON b.code = pair.right_code AND b.floor_id = a.floor_id
     CROSS APPLY (VALUES (a.zone_id, b.zone_id), (b.zone_id, a.zone_id)) direction(zone_id, adjacent_zone_id);
-    IF @@ROWCOUNT <> 28 THROW 51240, 'Expected 14 bidirectional demo adjacency pairs.', 1;
+    IF @@ROWCOUNT <> 42 THROW 51240, 'Expected 21 bidirectional demo adjacency pairs.', 1;
 
     DECLARE @DemoAccounts table (
         code nvarchar(50) PRIMARY KEY, email nvarchar(255) NOT NULL UNIQUE, full_name nvarchar(150) NOT NULL,
@@ -2708,22 +2772,24 @@ BEGIN TRY
            ('D1-MANAGER', 'manager@gmail.com', N'Store Manager', 'MANAGER', 0, NULL, 'manager123@'),
            ('D1-MANAGER-B', 'manager1@gmail.com', N'Assistant Manager', 'MANAGER', 1, NULL, 'manager123@');
 
-    -- 40 active Staff for scheduling: keep existing identities and add Floor G-L, Janitor G-H and Security E-F.
+    -- 40 staff: two retail teams of 4 cashiers and 9 floor staff, plus 14 support staff.
     -- Keep roster ordering, but number demo email addresses within each staff specialty.
     WITH DemoStaff AS (
         SELECT g.prefix, g.email_prefix, g.display_name, g.specialty_code, s.suffix, s.number AS specialty_number,
                g.email_offset + s.number - 1 AS account_number
-        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 6, 0),
-                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 12, 8),
-                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 8, 20),
-                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 6, 28),
-                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 4, 34),
-                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 38),
-                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 2, 40))
+        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 8, 0),
+                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 18, 8),
+                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 6, 26),
+                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 2, 32),
+                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 2, 34),
+                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 36),
+                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 2, 38))
                      g(prefix, email_prefix, display_name, specialty_code, staff_count, email_offset)
         CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
                            ('E', 5), ('F', 6), ('G', 7), ('H', 8),
-                           ('I', 9), ('J', 10), ('K', 11), ('L', 12)) s(suffix, number)
+                           ('I', 9), ('J', 10), ('K', 11), ('L', 12),
+                           ('M', 13), ('N', 14), ('O', 15), ('P', 16),
+                           ('Q', 17), ('R', 18)) s(suffix, number)
         WHERE s.number <= g.staff_count
     )
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
@@ -2783,8 +2849,8 @@ BEGIN TRY
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
     IF @@ROWCOUNT <> 45 THROW 51235, 'Expected 45 Defense demo accounts (40 Staff and 5 management accounts).', 1;
 
-    -- T-14 through T+14: three four-hour templates per week, except Morning in the demo week.
-    -- Reserve Cashier A/B and the Morning template in that week for the Manager UI demonstration.
+    -- Reserve only next week's Evening template for Manager scheduling and Auto Assign.
+    DECLARE @PlanningMonday date = DATEADD(day, 7, @DemoMonday);
     DECLARE @ScheduleFirst date = DATEADD(day, -14, @DemoDay), @ScheduleLast date = DATEADD(day, 14, @DemoDay);
     DECLARE @ScheduleWeeks table (week_start date PRIMARY KEY);
     DECLARE @ScheduleDays table (work_date date PRIMARY KEY, week_start date NOT NULL, weekday_index int NOT NULL);
@@ -2803,11 +2869,13 @@ BEGIN TRY
         (N'Afternoon Shift', CONVERT(time(0),'14:00'), CONVERT(time(0),'18:00')),
         (N'Evening Shift', CONVERT(time(0),'18:00'), CONVERT(time(0),'22:00'))
     ) template(name, start_time, end_time)
-    WHERE w.week_start <> @DemoMonday OR template.name <> N'Morning Shift';
-    IF NOT EXISTS (SELECT 1 FROM @ScheduleDays WHERE week_start = @DemoMonday)
-        THROW 51236, 'The reserved demo week must overlap the seeded schedule.', 1;
+    WHERE w.week_start <> @PlanningMonday OR template.name <> N'Evening Shift';
+    IF (SELECT COUNT(*) FROM @ScheduleDays WHERE week_start = @PlanningMonday) <> 7
+        THROW 51236, 'The planning week must include seven days.', 1;
 
-    DECLARE @ExpectedSlots int = 610 - 7 * (SELECT COUNT(*) FROM @ScheduleDays WHERE week_start = @DemoMonday);
+    -- Demo week: 16 staff plus one extra Janitor on demo afternoon. Planning week: one per active zone.
+    DECLARE @ExpectedSlots int = 1 + (SELECT SUM(CASE d.week_start WHEN @DemoMonday THEN 16 WHEN @PlanningMonday THEN 20 ELSE 7 END)
+        FROM @ScheduleDays d JOIN dbo.Shift s ON s.supermarket_id = @DemoStoreId AND s.week_start = d.week_start);
 
     DECLARE @DemoSlots table (
         assignment_id uniqueidentifier DEFAULT NEWID(), code nvarchar(50), shift_id uniqueidentifier,
@@ -2816,20 +2884,22 @@ BEGIN TRY
     );
     INSERT @DemoSlots (code, shift_id, work_date, zone_code)
     SELECT CASE x.specialty
-             WHEN 'CASHIER' THEN CONCAT('D1-CASHIER-', CHAR(ASCII('A') +
-                 CASE WHEN d.work_date = @DemoDay THEN ((x.slot + 3 - CASE WHEN DATEPART(hour, @DemoStart) >= 18 AND DATEPART(hour, @DemoStart) < 22 THEN 2 WHEN DATEPART(hour, @DemoStart) >= 14 AND DATEPART(hour, @DemoStart) < 18 THEN 1 ELSE 0 END) * 2 + x.member) % 6
-                      WHEN d.week_start = @DemoMonday THEN 2 + ((d.weekday_index * 6 + x.slot * 2 + x.member) % 4)
-                      ELSE ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6) END))
-             WHEN 'FLOOR' THEN CONCAT('D1-FLOOR-', CHAR(ASCII('A') + ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6)))
-             WHEN 'CLEANER' THEN CONCAT('D1-CLEANER-', CHAR(ASCII('A') + CASE WHEN d.work_date = @DemoDay AND x.slot = 1 THEN x.member ELSE ((d.weekday_index * 3 + x.slot) % 6) END))
+             WHEN 'CASHIER' THEN CONCAT('D1-CASHIER-', CHAR(ASCII('A') + (d.weekday_index * 2 + x.slot * 2 + x.member) % 6))
+             WHEN 'FLOOR' THEN CONCAT('D1-FLOOR-', CHAR(ASCII('A') + (d.weekday_index * 2 + x.slot * 2 + x.member) % 6))
+             WHEN 'CLEANER' THEN CONCAT('D1-CLEANER-', CHAR(ASCII('A') + CASE
+                 WHEN d.work_date <> @DemoDay THEN (d.weekday_index * 3 + x.slot) % 6
+                 WHEN x.slot = 0 THEN 2 -- Janitor C covers the morning; A works afternoon and evening.
+                 ELSE x.member END))
              WHEN 'SECURITY' THEN CONCAT('D1-SECURITY-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 2)))
              ELSE CONCAT('D1-TECHNICIAN-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 2))) END,
            sh.shift_id, d.work_date,
            CASE x.specialty WHEN 'CASHIER' THEN CASE x.member WHEN 0 THEN 'D1-CHECKOUT-1' ELSE 'D1-CHECKOUT-2' END
                 WHEN 'FLOOR' THEN CASE ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6)
                     WHEN 0 THEN 'D1-BEVERAGES' WHEN 1 THEN 'D1-AISLE' WHEN 2 THEN 'D1-SNACKS'
-                    WHEN 3 THEN 'D1-CARE' WHEN 4 THEN 'D1-PRODUCE' ELSE 'GENERAL-MERCHANDISE' END
-                WHEN 'CLEANER' THEN CASE WHEN d.work_date = @DemoDay AND x.slot = 1 THEN 'D1-AISLE' ELSE CASE ((d.weekday_index * 3 + x.slot) % 5)
+                    WHEN 3 THEN 'D1-CARE' WHEN 4 THEN 'D1-PRODUCE' ELSE 'D1-DAIRY' END
+                WHEN 'CLEANER' THEN CASE WHEN d.work_date = @DemoDay AND x.slot IN (1, 2)
+                    THEN CASE x.member WHEN 0 THEN 'D1-STORAGE' ELSE 'D1-AISLE' END
+                    ELSE CASE ((d.weekday_index * 3 + x.slot) % 5)
                     WHEN 0 THEN 'D1-AISLE' WHEN 1 THEN 'D1-BEVERAGES' WHEN 2 THEN 'D1-SNACKS'
                     WHEN 3 THEN 'D1-BAKERY' ELSE 'D1-PRODUCE' END END
                 WHEN 'SECURITY' THEN CASE x.slot % 2 WHEN 0 THEN 'D1-ENTRANCE' ELSE 'D1-EXIT' END
@@ -2840,7 +2910,46 @@ BEGIN TRY
                        (2,'CASHIER',0),(2,'CASHIER',1),(2,'FLOOR',0),(2,'FLOOR',1),(2,'CLEANER',0),(2,'SECURITY',0),(2,'TECHNICIAN',0)) x(slot,specialty,member)
     JOIN dbo.Shift sh ON sh.supermarket_id = @DemoStoreId AND sh.week_start = d.week_start
         AND sh.name = CASE x.slot WHEN 0 THEN N'Morning Shift' WHEN 1 THEN N'Afternoon Shift' ELSE N'Evening Shift' END
-    WHERE NOT (x.specialty = 'CLEANER' AND x.slot = 1 AND x.member = 1 AND d.work_date <> @DemoDay);
+    WHERE d.week_start <> @PlanningMonday
+      AND NOT (x.specialty = 'CLEANER' AND x.slot = 1 AND x.member = 1 AND d.work_date <> @DemoDay)
+      AND NOT (d.week_start = @DemoMonday AND x.specialty IN ('CASHIER', 'FLOOR'));
+
+    -- Alternate a single morning shift and a consecutive afternoon/evening pair.
+    -- In the planning week, teams alternate morning and afternoon, one shift per person per day.
+    INSERT @DemoSlots (code, shift_id, work_date, zone_code)
+    SELECT CONCAT('D1-', r.specialty, '-', CHAR(ASCII('A') + r.member +
+               -- Wed-Fri: A mornings, B afternoons for swap and cover; J/K take the opposite slots.
+               CASE WHEN d.week_start = @PlanningMonday AND d.weekday_index BETWEEN 2 AND 4
+                          AND r.specialty = 'FLOOR' AND r.member IN (0, 1)
+                    THEN CASE WHEN sh.name = N'Morning Shift' THEN r.member ELSE 1 - r.member END
+                    ELSE team.idx END * CASE r.specialty WHEN 'CASHIER' THEN 4 WHEN 'FLOOR' THEN 9 WHEN 'CLEANER' THEN 3 ELSE 1 END)),
+           sh.shift_id, d.work_date, r.zone_code
+    FROM @ScheduleDays d
+    JOIN dbo.Shift sh ON sh.supermarket_id = @DemoStoreId AND sh.week_start = d.week_start
+    CROSS APPLY (VALUES ((ABS(DATEDIFF(day, @DemoDay, d.work_date)) +
+               CASE WHEN sh.name = N'Morning Shift' THEN 1 ELSE 0 END) % 2)) team(idx)
+    CROSS JOIN (VALUES
+        ('CASHIER', 0, 'D1-CHECKOUT-4'), ('CASHIER', 1, 'D1-CHECKOUT-2'),
+        ('CASHIER', 2, 'D1-CHECKOUT-1'), ('CASHIER', 3, 'D1-CHECKOUT-3'),
+        ('FLOOR', 0, 'GENERAL-MERCHANDISE'), ('FLOOR', 1, 'D1-AISLE'),
+        ('FLOOR', 2, 'D1-BEVERAGES'), ('FLOOR', 3, 'D1-SNACKS'),
+        ('FLOOR', 4, 'D1-CARE'), ('FLOOR', 5, 'D1-DAIRY'),
+        ('FLOOR', 6, 'D1-FROZEN'), ('FLOOR', 7, 'D1-PRODUCE'), ('FLOOR', 8, 'D1-BAKERY'),
+        -- Auto Assign also checks entrances and staff-only rooms in the planning week.
+        ('SECURITY', 0, 'D1-EXIT'), ('CLEANER', 0, 'D1-ENTRANCE'),
+        ('CLEANER', 1, 'D1-BREAK'), ('CLEANER', 2, 'STAFF-LOCKERS-ROOM'),
+        ('TECHNICIAN', 0, 'D1-SUPPORT'), ('ELECTRICIAN', 0, 'D1-STORAGE'), ('PLUMBER', 0, 'STOCKROOM')
+    ) r(specialty, member, zone_code)
+    WHERE d.week_start = @PlanningMonday OR (d.week_start = @DemoMonday AND r.specialty IN ('CASHIER', 'FLOOR'));
+    IF (SELECT COUNT(*) FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @PlanningMonday) <> 2
+       OR EXISTS (SELECT 1 FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @PlanningMonday AND name = N'Evening Shift')
+       OR EXISTS (SELECT 1 FROM @DemoSlots slots JOIN @ScheduleDays d ON d.work_date = slots.work_date
+                  WHERE d.week_start = @PlanningMonday GROUP BY slots.work_date, slots.shift_id
+                  HAVING COUNT(DISTINCT slots.zone_code) <> 20)
+        THROW 51236, 'Planning week must cover every zone on morning and afternoon shifts only.', 1;
+
+    IF (SELECT COUNT(*) FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @DemoMonday) <> 3
+        THROW 51236, 'The demo week must have all three shift templates.', 1;
     IF (SELECT COUNT(*) FROM @DemoSlots) <> @ExpectedSlots THROW 51236, 'Unexpected number of scheduled staff assignments.', 1;
     IF EXISTS (SELECT 1 FROM @DemoSlots GROUP BY code, work_date HAVING COUNT(*) > 2)
         THROW 51236, 'A staff member has more than two shifts in one day.', 1;
@@ -2911,7 +3020,7 @@ BEGIN TRY
 
     SELECT DB_NAME() AS database_name, @DemoDay AS demo_date_vietnam,
            @ScheduleFirst AS schedule_from, @ScheduleLast AS schedule_to,
-           @DemoMonday AS reserved_swap_week,
+           @PlanningMonday AS reserved_swap_week,
            @DemoHistoryDay AS analytics_from, DATEADD(day, 1, @DemoHistoryDay) AS analytics_to, 'Household Aisle' AS analytics_zone,
            DATEADD(day, -30, @DemoDay) AS empty_analytics_from, DATEADD(day, -29, @DemoDay) AS empty_analytics_to,
            2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks,

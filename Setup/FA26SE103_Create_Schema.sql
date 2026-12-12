@@ -866,7 +866,8 @@ CREATE TABLE [dbo].[TaskType](
 	[code] [nvarchar](100) NOT NULL,
 	[name] [nvarchar](200) NOT NULL,
 	[description] [nvarchar](1000) NULL,
-	[required_specialty_id] [uniqueidentifier] NOT NULL,
+	[required_specialty_id] [uniqueidentifier] NULL,
+	[status] [nvarchar](20) NOT NULL CONSTRAINT [DF_TaskType_Status] DEFAULT (N'ACTIVE') CONSTRAINT [CK_TaskType_Status] CHECK ([status] IN (N'ACTIVE', N'INACTIVE')),
 	[source_category] [nvarchar](200) NOT NULL,
  CONSTRAINT [PK_TaskType] PRIMARY KEY CLUSTERED
 (
@@ -2496,7 +2497,7 @@ ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZo
     INSERT dbo.[TaskType] ([task_type_id], [code], [name], [description], [required_specialty_id], [source_category])
     SELECT [task_type_id], [code], [name], [description], [required_specialty_id], [source_category]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"task_type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-01","name":"Open Additional Checkout","description":"Open and operate an additional checkout to reduce a long queue.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Long Queue"},{"task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-02","name":"Support Checkout Service","description":"Assist checkout service to reduce excessive customer waiting time.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Excessive Waiting Time"},{"task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-05","name":"Reinforce Checkout Capacity","description":"Reinforce active checkout capacity when service capacity is insufficient.","required_specialty_id":"38C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Checkout Capacity Issue"},{"task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-03","name":"Redirect Customer Flow","description":"Redirect customers to reduce congestion and maintain safe movement.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding \/ Congestion"},{"task_type_id":"A8C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-10","name":"Remove Pathway Obstruction","description":"Remove or safely control an obstruction affecting a customer or staff pathway.","required_specialty_id":"3FC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Pathway Obstruction"},{"task_type_id":"8CC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-06","name":"Clean Liquid Spill","description":"Contain and clean a confirmed liquid spill using approved safety procedures.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Spills"},{"task_type_id":"AFC1423E-F36B-1410-8' +
-        N'EA3-00A58C1F9867","code":"TT-11","name":"Clean Affected Area","description":"Clean and restore an area reported for a cleanliness problem.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Cleanliness Problems"},{"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-04","name":"Manage Congested Access","description":"Secure and manage access around a congested area.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding \/ Congestion"},{"task_type_id":"B6C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-12","name":"Isolate Hazardous Area","description":"Isolate access to a confirmed hazardous area before corrective work proceeds.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"D2C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-16","name":"Respond to Fallen Person","description":"Secure the scene, assess immediate safety and notify the Operator; request qualified emergency assistance when indicated.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-07","name":"Repair Electrical Equipment","description":"Inspect and repair an electrical equipment fault within qualified responsibility.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"BDC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-13","name":"Resolve Electrical Hazard","description":"Correct a confirmed electrical hazard after the area is safely isolated.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"9AC1423E-F36B-1410-8EA3' +
+        N'EA3-00A58C1F9867","code":"TT-11","name":"Clean Affected Area","description":"Clean and restore an area reported for a cleanliness problem.","required_specialty_id":"46C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Cleanliness Problems"},{"task_type_id":"7EC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-04","name":"Manage Congested Access","description":"Secure and manage access around a congested area.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Overcrowding \/ Congestion"},{"task_type_id":"B6C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-12","name":"Isolate Hazardous Area","description":"Isolate access to a confirmed hazardous area before corrective work proceeds.","required_specialty_id":"4DC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"D2C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-16","name":"Respond to Fallen Person","description":"Secure the scene, assess immediate safety and notify the Operator; request qualified emergency assistance when indicated.","required_specialty_id":null,"source_category":"Safety Hazards"},{"task_type_id":"93C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-07","name":"Repair Electrical Equipment","description":"Inspect and repair an electrical equipment fault within qualified responsibility.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"BDC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-13","name":"Resolve Electrical Hazard","description":"Correct a confirmed electrical hazard after the area is safely isolated.","required_specialty_id":"54C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"9AC1423E-F36B-1410-8EA3' +
         N'-00A58C1F9867","code":"TT-08","name":"Repair Plumbing Equipment","description":"Inspect and repair a plumbing equipment fault within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"C4C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-14","name":"Resolve Plumbing Hazard","description":"Correct a confirmed plumbing hazard within qualified responsibility.","required_specialty_id":"5BC1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"},{"task_type_id":"A1C1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-09","name":"Repair General Equipment","description":"Inspect and repair a general mechanical equipment fault.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Equipment Faults"},{"task_type_id":"CBC1423E-F36B-1410-8EA3-00A58C1F9867","code":"TT-15","name":"Resolve Mechanical Hazard","description":"Correct a confirmed mechanical hazard within qualified responsibility.","required_specialty_id":"62C1423E-F36B-1410-8EA3-00A58C1F9867","source_category":"Safety Hazards"}]')
     WITH ([task_type_id] uniqueidentifier '$.task_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [required_specialty_id] uniqueidentifier '$.required_specialty_id', [source_category] nvarchar(max) '$.source_category');
     IF (SELECT COUNT(*) FROM dbo.[TaskType]) <> 16 THROW 51234, 'Seed count mismatch for TaskType.', 1;
@@ -2509,6 +2510,57 @@ ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZo
     SELECT [incident_type_id], [code], [name], [description], [requires_before_photo], [status]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill / Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","code":"SAFETY_HAZARD","name":"Safety Hazard","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"17C8423E-F36B-1410-8EA1-00A58C1F9867","code":"OTHER_OPERATIONAL_ISSUE","name":"Other Operational Issue","description":null,"requires_before_photo":false,"status":"ACTIVE"}]') WITH ([incident_type_id] uniqueidentifier '$.incident_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [requires_before_photo] bit '$.requires_before_photo', [status] nvarchar(max) '$.status');
     IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 6 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
+
+    CREATE TABLE dbo.IncidentTypeTaskType (
+        incident_type_id uniqueidentifier NOT NULL REFERENCES dbo.IncidentType(incident_type_id),
+        task_type_id uniqueidentifier NOT NULL REFERENCES dbo.TaskType(task_type_id),
+        CONSTRAINT PK_IncidentTypeTaskType PRIMARY KEY (incident_type_id, task_type_id)
+    );
+    CREATE INDEX IX_IncidentTypeTaskType_Task ON dbo.IncidentTypeTaskType(task_type_id);
+    INSERT dbo.IncidentTypeTaskType (incident_type_id, task_type_id)
+    SELECT p.incident_type_id, t.task_type_id
+    FROM (VALUES
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-06'),
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-07'),
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-08'),
+        ('SPILL_BROKEN_EQUIPMENT', 'TT-09'),
+        ('EQUIPMENT_MALFUNCTION', 'TT-07'),
+        ('EQUIPMENT_MALFUNCTION', 'TT-08'),
+        ('EQUIPMENT_MALFUNCTION', 'TT-09'),
+        ('PATHWAY_OBSTRUCTION', 'TT-10'),
+        ('CLEANLINESS_ISSUE', 'TT-11'),
+        ('SAFETY_HAZARD', 'TT-12'),
+        ('SAFETY_HAZARD', 'TT-13'),
+        ('SAFETY_HAZARD', 'TT-14'),
+        ('SAFETY_HAZARD', 'TT-15'),
+        ('SAFETY_HAZARD', 'TT-16'),
+        ('FALLEN_PERSON', 'TT-16')
+    ) m(parent_code, task_code)
+    JOIN dbo.IncidentType p ON p.code = m.parent_code
+    JOIN dbo.TaskType t ON t.code = m.task_code;
+    IF (SELECT COUNT(*) FROM dbo.IncidentTypeTaskType) <> 14 + (SELECT COUNT(*) FROM dbo.IncidentType WHERE code = 'FALLEN_PERSON')
+        THROW 52701, 'Missing or ambiguous IncidentTypeTaskType seed data.', 1;
+
+    CREATE TABLE dbo.OperationalEventTypeTaskType (
+        event_type_id uniqueidentifier NOT NULL REFERENCES dbo.OperationalEventType(event_type_id),
+        task_type_id uniqueidentifier NOT NULL REFERENCES dbo.TaskType(task_type_id),
+        CONSTRAINT PK_OperationalEventTypeTaskType PRIMARY KEY (event_type_id, task_type_id)
+    );
+    CREATE INDEX IX_OperationalEventTypeTaskType_Task ON dbo.OperationalEventTypeTaskType(task_type_id);
+    INSERT dbo.OperationalEventTypeTaskType (event_type_id, task_type_id)
+    SELECT p.event_type_id, t.task_type_id
+    FROM (VALUES
+        ('LONG_QUEUE', 'TT-01'),
+        ('EXCESSIVE_WAIT', 'TT-02'),
+        ('CONGESTION', 'TT-03'),
+        ('CONGESTION', 'TT-04'),
+        ('CHECKOUT_CAPACITY', 'TT-05')
+    ) m(parent_code, task_code)
+    JOIN dbo.OperationalEventType p ON p.code = m.parent_code
+    JOIN dbo.TaskType t ON t.code = m.task_code;
+    IF (SELECT COUNT(*) FROM dbo.OperationalEventTypeTaskType) <> 5
+        THROW 52701, 'Missing or ambiguous OperationalEventTypeTaskType seed data.', 1;
+
     INSERT dbo.[SLAPolicy] ([policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version])
     SELECT [policy_id], [problem_domain], [event_type_id], [incident_type_id], [task_type_id], [priority_code], [response_target_sec], [resolution_target_sec], [offer_timeout_sec], [warning_percent], [is_enabled], [version]
     FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"policy_id":"D9C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"LOW","response_target_sec":600,"resolution_target_sec":7200,"offer_timeout_sec":90,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E0C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"E7C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"EEC1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"11C8423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"CRITICAL","response_target_sec":60,"resolution_target_sec":900,"offer_timeout_sec":20,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"F5C1423E-F36B-1410-8EA3-00A58C1F9867","problem_domain":"INCIDENT","event_type_id":null,"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","task_type_id":null,"priority_code":"HIGH","response_target_sec":180,"resolution_target_sec":1800,"offer_timeout_sec":45,"warning_percent":80,"is_enabled":true,"version":1},{"policy_id":"C3BD433E-F36B-1410-8EA4-00A58C1F9867","problem_domain":"STANDALONE_TASK","event_type_id":null,"incident_type_id":null,"task_' +
