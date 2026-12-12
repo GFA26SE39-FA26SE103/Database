@@ -1,6 +1,6 @@
 ﻿-- FA26SE103 schema reset. Run against the user database selected in your SQL client.
 -- WARNING: Deletes ALL user tables and their data in that database before recreating this schema.
--- Recreates schema, reference catalogs/policies, and the Defense 1.1 demo dataset.
+-- Recreates schema, reference catalogs/policies, and the council demo dataset (13 Dec 2026, 12:15-13:15 Vietnam time).
 -- After success, the results show the demo dates and fixed application logins for this demo.
 -- Camera streams, floor-plan uploads, and mobile push registration need the running application.
 -- Includes V23 activation fields. Seeded demo accounts remain ACTIVE with their fixed passwords;
@@ -2637,7 +2637,7 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicyAction]) <> 8 THROW 51234, 'Seed count mismatch for SLAPolicyAction.', 1;
 
     -- Main monitoring demo: CONGESTION, triggered by PEOPLE_COUNT in a normal Zone ROI.
-    -- Create the camera mapping and monitoring rule through the demo UI; no checkout ROI is required.
+    -- Create the General Merchandise camera mapping and monitoring rule through the demo UI; no checkout ROI is required.
     -- Crowd density is informational only and requires the real Zone area; do not invent an area here.
     -- All SLA policies/actions are preseeded. Congestion SLA priority is HIGH; its CRITICAL alert
     -- dispatches TT-03 (Redirect Customer Flow) to eligible, checked-in Floor Staff.
@@ -2647,9 +2647,9 @@ BEGIN TRY
     INSERT dbo.SystemSetting (setting_id, setting_key, setting_value, value_type, updated_by_user_id, updated_at)
     VALUES (NEWID(), N'notification.push_enabled', N'true', N'BOOLEAN', NULL, @DemoNow);
     DECLARE @DemoLocal datetime2(3) = DATEADD(hour, 7, @DemoNow);
-    -- Demo starts at 15:00 Vietnam time, even when the seed is run earlier.
-    DECLARE @DemoStart datetime2(0) = DATEADD(hour, 15, CONVERT(datetime2(0), CONVERT(date, @DemoLocal)));
-    DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 8, @DemoStart);
+    -- Fixed council slot in Vietnam time, independent of when the seed runs.
+    DECLARE @DemoStart datetime2(0) = '2026-12-13T12:15:00';
+    DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 1, @DemoStart);
     DECLARE @DemoDay date = CONVERT(date, @DemoStart);
     DECLARE @DemoTomorrow date = DATEADD(day, 1, @DemoDay);
     DECLARE @DemoTomorrowWeek date = DATEADD(day, -(DATEDIFF(day, '19000101', @DemoTomorrow) % 7), @DemoTomorrow);
@@ -2772,24 +2772,24 @@ BEGIN TRY
            ('D1-MANAGER', 'manager@gmail.com', N'Store Manager', 'MANAGER', 0, NULL, 'manager123@'),
            ('D1-MANAGER-B', 'manager1@gmail.com', N'Assistant Manager', 'MANAGER', 1, NULL, 'manager123@');
 
-    -- 40 staff: two retail teams of 4 cashiers and 9 floor staff, plus 14 support staff.
+    -- 48 staff: 10 cashiers, 21 floor staff and 17 support staff.
     -- Keep roster ordering, but number demo email addresses within each staff specialty.
     WITH DemoStaff AS (
         SELECT g.prefix, g.email_prefix, g.display_name, g.specialty_code, s.suffix, s.number AS specialty_number,
                g.email_offset + s.number - 1 AS account_number
-        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 8, 0),
-                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 18, 8),
-                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 6, 26),
-                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 2, 32),
-                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 2, 34),
-                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 36),
-                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 2, 38))
+        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 10, 0),
+                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 21, 10),
+                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 6, 31),
+                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 3, 37),
+                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 3, 40),
+                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 43),
+                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 3, 45))
                      g(prefix, email_prefix, display_name, specialty_code, staff_count, email_offset)
         CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
                            ('E', 5), ('F', 6), ('G', 7), ('H', 8),
                            ('I', 9), ('J', 10), ('K', 11), ('L', 12),
                            ('M', 13), ('N', 14), ('O', 15), ('P', 16),
-                           ('Q', 17), ('R', 18)) s(suffix, number)
+                           ('Q', 17), ('R', 18), ('S', 19), ('T', 20), ('U', 21)) s(suffix, number)
         WHERE s.number <= g.staff_count
     )
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
@@ -2847,7 +2847,7 @@ BEGIN TRY
     FROM @DemoAccounts a JOIN dbo.Role r ON r.name = a.role_name
     LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
-    IF @@ROWCOUNT <> 45 THROW 51235, 'Expected 45 Defense demo accounts (40 Staff and 5 management accounts).', 1;
+    IF @@ROWCOUNT <> 53 THROW 51235, 'Expected 53 Defense demo accounts (48 Staff and 5 management accounts).', 1;
 
     -- Reserve only next week's Evening template for Manager scheduling and Auto Assign.
     DECLARE @PlanningMonday date = DATEADD(day, 7, @DemoMonday);
@@ -2873,92 +2873,122 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM @ScheduleDays WHERE week_start = @PlanningMonday) <> 7
         THROW 51236, 'The planning week must include seven days.', 1;
 
-    -- Demo week: 16 staff plus one extra Janitor on demo afternoon. Planning week: one per active zone.
-    DECLARE @ExpectedSlots int = 1 + (SELECT SUM(CASE d.week_start WHEN @DemoMonday THEN 16 WHEN @PlanningMonday THEN 20 ELSE 7 END)
-        FROM @ScheduleDays d JOIN dbo.Shift s ON s.supermarket_id = @DemoStoreId AND s.week_start = d.week_start);
-
+    -- Two regular staff per zone; one relief worker covers a group of two or three zones.
+    -- Each weekday block is morning/afternoon/evening: E = early, L = late, R = relief.
+    -- With no evening template, use the two outer positions to keep staff free for Auto Assign.
+    DECLARE @ExpectedSlots int = (SELECT COUNT(*) * 20 FROM @ScheduleDays d
+        JOIN dbo.Shift s ON s.supermarket_id = @DemoStoreId AND s.week_start = d.week_start);
     DECLARE @DemoSlots table (
         assignment_id uniqueidentifier DEFAULT NEWID(), code nvarchar(50), shift_id uniqueidentifier,
         work_date date, zone_code nvarchar(50), status nvarchar(40) DEFAULT 'SCHEDULED',
-        PRIMARY KEY (code, shift_id, work_date)
+        PRIMARY KEY (code, shift_id, work_date), UNIQUE (work_date, shift_id, zone_code)
     );
+    ;WITH Rotation(pattern, mon, tue, wed, thu, fri, sat, sun) AS (
+        SELECT * FROM (VALUES
+            ('2a', 'RRL','ERR','EEL','EEL','RLL','EEL','ELL'),
+            ('2b', 'EEL','EEL','RRL','ERR','EEL','ELL','ELL'),
+            ('3a', 'RRL','EER','EEL','EEL','ELL','ELL','ELL'),
+            ('3b', 'EEL','EEL','RRL','EER','ELL','ELL','ELL'),
+            ('3c', 'EEL','EEL','ELL','ELL','RRL','EER','ELL')
+        ) p(pattern, mon, tue, wed, thu, fri, sat, sun)
+    ), Teams(zone_code, early_staff, late_staff, relief_staff, pattern) AS (
+        SELECT * FROM (VALUES
+            ('D1-CHECKOUT-4', 'CASHIER-A', 'CASHIER-E', 'CASHIER-I', '2a'),
+            ('D1-CHECKOUT-2', 'CASHIER-B', 'CASHIER-F', 'CASHIER-I', '2b'),
+            ('D1-CHECKOUT-1', 'CASHIER-C', 'CASHIER-G', 'CASHIER-J', '2a'),
+            ('D1-CHECKOUT-3', 'CASHIER-D', 'CASHIER-H', 'CASHIER-J', '2b'),
+            -- Different teams leave A free on Fri afternoon and B free on Wed/Thu mornings.
+            ('GENERAL-MERCHANDISE', 'FLOOR-A', 'FLOOR-J', 'FLOOR-S', '3a'),
+            ('D1-BEVERAGES', 'FLOOR-C', 'FLOOR-L', 'FLOOR-S', '3b'),
+            ('D1-SNACKS', 'FLOOR-D', 'FLOOR-M', 'FLOOR-S', '3c'),
+            ('D1-AISLE', 'FLOOR-K', 'FLOOR-B', 'FLOOR-T', '3a'),
+            ('D1-CARE', 'FLOOR-E', 'FLOOR-N', 'FLOOR-T', '3b'),
+            ('D1-DAIRY', 'FLOOR-F', 'FLOOR-O', 'FLOOR-T', '3c'),
+            ('D1-FROZEN', 'FLOOR-G', 'FLOOR-P', 'FLOOR-U', '3a'),
+            ('D1-PRODUCE', 'FLOOR-H', 'FLOOR-Q', 'FLOOR-U', '3b'),
+            ('D1-BAKERY', 'FLOOR-I', 'FLOOR-R', 'FLOOR-U', '3c'),
+            ('D1-ENTRANCE', 'SECURITY-A', 'CLEANER-B', 'SECURITY-C', '2a'),
+            ('D1-EXIT', 'CLEANER-C', 'SECURITY-B', 'SECURITY-C', '2b'),
+            ('D1-STORAGE', 'CLEANER-A', 'CLEANER-D', 'CLEANER-F', '2a'),
+            ('D1-BREAK', 'CLEANER-E', 'ELECTRICIAN-C', 'CLEANER-F', '2b'),
+            ('D1-SUPPORT', 'TECHNICIAN-A', 'TECHNICIAN-B', 'TECHNICIAN-C', '3a'),
+            ('STOCKROOM', 'PLUMBER-A', 'PLUMBER-B', 'TECHNICIAN-C', '3b'),
+            ('STAFF-LOCKERS-ROOM', 'ELECTRICIAN-A', 'ELECTRICIAN-B', 'TECHNICIAN-C', '3c')
+        ) t(zone_code, early_staff, late_staff, relief_staff, pattern)
+    )
     INSERT @DemoSlots (code, shift_id, work_date, zone_code)
-    SELECT CASE x.specialty
-             WHEN 'CASHIER' THEN CONCAT('D1-CASHIER-', CHAR(ASCII('A') + (d.weekday_index * 2 + x.slot * 2 + x.member) % 6))
-             WHEN 'FLOOR' THEN CONCAT('D1-FLOOR-', CHAR(ASCII('A') + (d.weekday_index * 2 + x.slot * 2 + x.member) % 6))
-             WHEN 'CLEANER' THEN CONCAT('D1-CLEANER-', CHAR(ASCII('A') + CASE
-                 WHEN d.work_date <> @DemoDay THEN (d.weekday_index * 3 + x.slot) % 6
-                 WHEN x.slot = 0 THEN 2 -- Janitor C covers the morning; A works afternoon and evening.
-                 ELSE x.member END))
-             WHEN 'SECURITY' THEN CONCAT('D1-SECURITY-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 2)))
-             ELSE CONCAT('D1-TECHNICIAN-', CHAR(ASCII('A') + ((d.weekday_index * 3 + x.slot) % 2))) END,
-           sh.shift_id, d.work_date,
-           CASE x.specialty WHEN 'CASHIER' THEN CASE x.member WHEN 0 THEN 'D1-CHECKOUT-1' ELSE 'D1-CHECKOUT-2' END
-                WHEN 'FLOOR' THEN CASE ((d.weekday_index * 2 + x.slot * 2 + x.member) % 6)
-                    WHEN 0 THEN 'D1-BEVERAGES' WHEN 1 THEN 'D1-AISLE' WHEN 2 THEN 'D1-SNACKS'
-                    WHEN 3 THEN 'D1-CARE' WHEN 4 THEN 'D1-PRODUCE' ELSE 'D1-DAIRY' END
-                WHEN 'CLEANER' THEN CASE WHEN d.work_date = @DemoDay AND x.slot IN (1, 2)
-                    THEN CASE x.member WHEN 0 THEN 'D1-STORAGE' ELSE 'D1-AISLE' END
-                    ELSE CASE ((d.weekday_index * 3 + x.slot) % 5)
-                    WHEN 0 THEN 'D1-AISLE' WHEN 1 THEN 'D1-BEVERAGES' WHEN 2 THEN 'D1-SNACKS'
-                    WHEN 3 THEN 'D1-BAKERY' ELSE 'D1-PRODUCE' END END
-                WHEN 'SECURITY' THEN CASE x.slot % 2 WHEN 0 THEN 'D1-ENTRANCE' ELSE 'D1-EXIT' END
-                ELSE 'D1-SUPPORT' END
+    SELECT CONCAT('D1-', CASE duty.position_code
+               WHEN 'R' THEN t.relief_staff
+               WHEN 'E' THEN CASE WHEN cycle.reverse_pair = 0 THEN t.early_staff ELSE t.late_staff END
+               ELSE CASE WHEN cycle.reverse_pair = 0 THEN t.late_staff ELSE t.early_staff END END),
+           sh.shift_id, d.work_date, t.zone_code
     FROM @ScheduleDays d
-    CROSS JOIN (VALUES (0,'CASHIER',0),(0,'CASHIER',1),(0,'FLOOR',0),(0,'FLOOR',1),(0,'CLEANER',0),(0,'SECURITY',0),(0,'TECHNICIAN',0),
-                       (1,'CASHIER',0),(1,'CASHIER',1),(1,'FLOOR',0),(1,'FLOOR',1),(1,'CLEANER',0),(1,'CLEANER',1),(1,'SECURITY',0),(1,'TECHNICIAN',0),
-                       (2,'CASHIER',0),(2,'CASHIER',1),(2,'FLOOR',0),(2,'FLOOR',1),(2,'CLEANER',0),(2,'SECURITY',0),(2,'TECHNICIAN',0)) x(slot,specialty,member)
     JOIN dbo.Shift sh ON sh.supermarket_id = @DemoStoreId AND sh.week_start = d.week_start
-        AND sh.name = CASE x.slot WHEN 0 THEN N'Morning Shift' WHEN 1 THEN N'Afternoon Shift' ELSE N'Evening Shift' END
-    WHERE d.week_start <> @PlanningMonday
-      AND NOT (x.specialty = 'CLEANER' AND x.slot = 1 AND x.member = 1 AND d.work_date <> @DemoDay)
-      AND NOT (d.week_start = @DemoMonday AND x.specialty IN ('CASHIER', 'FLOOR'));
+    CROSS JOIN Teams t
+    JOIN Rotation r ON r.pattern = t.pattern
+    CROSS APPLY (VALUES (CASE
+        WHEN d.week_start = @PlanningMonday THEN 0
+        WHEN d.week_start = @DemoMonday THEN CASE WHEN CAST(@DemoStart AS time) >= '18:00' THEN 1 ELSE 0 END
+        ELSE ABS(DATEDIFF(day, @DemoMonday, d.week_start) / 7) % 2 END)) cycle(reverse_pair)
+    CROSS APPLY (VALUES (SUBSTRING(CHOOSE(d.weekday_index + 1, r.mon, r.tue, r.wed, r.thu, r.fri, r.sat, r.sun),
+        CASE WHEN sh.name = N'Morning Shift' THEN 1
+             WHEN sh.name = N'Evening Shift' OR d.week_start = @PlanningMonday THEN 3 ELSE 2 END, 1))) duty(position_code);
 
-    -- Alternate a single morning shift and a consecutive afternoon/evening pair.
-    -- In the planning week, teams alternate morning and afternoon, one shift per person per day.
-    INSERT @DemoSlots (code, shift_id, work_date, zone_code)
-    SELECT CONCAT('D1-', r.specialty, '-', CHAR(ASCII('A') + r.member +
-               -- Wed-Fri: A mornings, B afternoons for swap and cover; J/K take the opposite slots.
-               CASE WHEN d.week_start = @PlanningMonday AND d.weekday_index BETWEEN 2 AND 4
-                          AND r.specialty = 'FLOOR' AND r.member IN (0, 1)
-                    THEN CASE WHEN sh.name = N'Morning Shift' THEN r.member ELSE 1 - r.member END
-                    ELSE team.idx END * CASE r.specialty WHEN 'CASHIER' THEN 4 WHEN 'FLOOR' THEN 9 WHEN 'CLEANER' THEN 3 ELSE 1 END)),
-           sh.shift_id, d.work_date, r.zone_code
-    FROM @ScheduleDays d
-    JOIN dbo.Shift sh ON sh.supermarket_id = @DemoStoreId AND sh.week_start = d.week_start
-    CROSS APPLY (VALUES ((ABS(DATEDIFF(day, @DemoDay, d.work_date)) +
-               CASE WHEN sh.name = N'Morning Shift' THEN 1 ELSE 0 END) % 2)) team(idx)
-    CROSS JOIN (VALUES
-        ('CASHIER', 0, 'D1-CHECKOUT-4'), ('CASHIER', 1, 'D1-CHECKOUT-2'),
-        ('CASHIER', 2, 'D1-CHECKOUT-1'), ('CASHIER', 3, 'D1-CHECKOUT-3'),
-        ('FLOOR', 0, 'GENERAL-MERCHANDISE'), ('FLOOR', 1, 'D1-AISLE'),
-        ('FLOOR', 2, 'D1-BEVERAGES'), ('FLOOR', 3, 'D1-SNACKS'),
-        ('FLOOR', 4, 'D1-CARE'), ('FLOOR', 5, 'D1-DAIRY'),
-        ('FLOOR', 6, 'D1-FROZEN'), ('FLOOR', 7, 'D1-PRODUCE'), ('FLOOR', 8, 'D1-BAKERY'),
-        -- Auto Assign also checks entrances and staff-only rooms in the planning week.
-        ('SECURITY', 0, 'D1-EXIT'), ('CLEANER', 0, 'D1-ENTRANCE'),
-        ('CLEANER', 1, 'D1-BREAK'), ('CLEANER', 2, 'STAFF-LOCKERS-ROOM'),
-        ('TECHNICIAN', 0, 'D1-SUPPORT'), ('ELECTRICIAN', 0, 'D1-STORAGE'), ('PLUMBER', 0, 'STOCKROOM')
-    ) r(specialty, member, zone_code)
-    WHERE d.week_start = @PlanningMonday OR (d.week_start = @DemoMonday AND r.specialty IN ('CASHIER', 'FLOOR'));
     IF (SELECT COUNT(*) FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @PlanningMonday) <> 2
        OR EXISTS (SELECT 1 FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @PlanningMonday AND name = N'Evening Shift')
-       OR EXISTS (SELECT 1 FROM @DemoSlots slots JOIN @ScheduleDays d ON d.work_date = slots.work_date
-                  WHERE d.week_start = @PlanningMonday GROUP BY slots.work_date, slots.shift_id
-                  HAVING COUNT(DISTINCT slots.zone_code) <> 20)
-        THROW 51236, 'Planning week must cover every zone on morning and afternoon shifts only.', 1;
+        THROW 51236, 'Reserve the planning week evening template for Auto Assign.', 1;
+    IF (SELECT COUNT(*) FROM @DemoSlots) <> @ExpectedSlots
+        THROW 51236, 'Expected one staff member per zone per shift.', 1;
+    IF EXISTS (SELECT 1 FROM @DemoSlots a JOIN dbo.Shift s ON s.shift_id = a.shift_id
+        GROUP BY a.code, a.work_date HAVING COUNT(*) > 2 OR DATEDIFF(hour, MIN(s.start_time), MAX(s.end_time)) > 8)
+        THROW 51236, 'Staff shifts must be consecutive and at most eight hours per day.', 1;
+    IF EXISTS (SELECT 1 FROM @DemoSlots a JOIN @ScheduleDays d ON d.work_date = a.work_date
+        GROUP BY a.code, d.week_start HAVING COUNT(*) > 10 OR COUNT(DISTINCT a.work_date) > 6)
+        THROW 51236, 'Seed roster exceeds 40 hours or lacks a weekly rest day.', 1;
 
-    IF (SELECT COUNT(*) FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @DemoMonday) <> 3
-        THROW 51236, 'The demo week must have all three shift templates.', 1;
-    IF (SELECT COUNT(*) FROM @DemoSlots) <> @ExpectedSlots THROW 51236, 'Unexpected number of scheduled staff assignments.', 1;
-    IF EXISTS (SELECT 1 FROM @DemoSlots GROUP BY code, work_date HAVING COUNT(*) > 2)
-        THROW 51236, 'A staff member has more than two shifts in one day.', 1;
-    IF EXISTS (SELECT 1 FROM @DemoSlots slots JOIN @ScheduleDays d ON d.work_date = slots.work_date GROUP BY slots.code, d.week_start HAVING COUNT(*) * 4 > 48)
-        THROW 51236, 'A staff member exceeds 48 hours in a week.', 1;
-    INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, created_at, updated_at)
-    SELECT slots.assignment_id, u.user_id, slots.shift_id, slots.work_date, slots.status, @DemoNow, @DemoNow
-    FROM @DemoSlots slots JOIN dbo.UserAccount u ON u.code = slots.code;
+    -- Reserve General Merchandise for manual setup. Drafts need camera/ROI setup before activation.
+    DECLARE @DemoConfigs table (config_id uniqueidentifier PRIMARY KEY, zone_id uniqueidentifier UNIQUE);
+    INSERT dbo.MonitoringConfiguration (zone_id, name, confidence_threshold, status, created_by_user_id)
+    OUTPUT inserted.config_id, inserted.zone_id INTO @DemoConfigs
+    SELECT z.zone_id, CONCAT(z.name, N' monitoring'), 0.50, 'DRAFT', u.user_id
+    FROM dbo.Zone z
+    JOIN dbo.UserAccount u ON u.code = 'D1-ADMIN' AND u.status = 'ACTIVE'
+    WHERE z.floor_id = @RetailFloorId AND z.status = 'ACTIVE'
+      AND z.zone_type IN ('CHECKOUT', 'STORE_AISLE', 'ENTRANCE') AND z.code <> 'GENERAL-MERCHANDISE'
+      AND NOT EXISTS (SELECT 1 FROM dbo.MonitoringConfiguration m WITH (UPDLOCK, HOLDLOCK) WHERE m.zone_id = z.zone_id);
+    IF (SELECT COUNT(*) FROM @DemoConfigs) <> 14 THROW 51240, 'Expected 14 new monitoring drafts.', 1;
+
+    INSERT dbo.MonitoringRule (config_id, event_type_id, outcome_type, warning_threshold, critical_threshold,
+                               threshold_unit, sustain_sec, cooldown_sec, clear_duration_sec, enabled, parameters_json)
+    SELECT c.config_id, e.event_type_id, 'OPERATIONAL_EVENT', 2, 4, r.unit, 5, 15, 5, 1,
+           CASE WHEN e.code = 'CHECKOUT_CAPACITY'
+                THEN N'{"warningExitThreshold":1,"criticalExitThreshold":3,"minQueue":2,"noStaffedAlertLevel":"WARNING"}'
+                ELSE N'{"warningExitThreshold":1,"criticalExitThreshold":3}' END
+    FROM @DemoConfigs c
+    JOIN dbo.Zone z ON z.zone_id = c.zone_id
+    JOIN (VALUES (1, 'LONG_QUEUE', 'PEOPLE'),
+                 (1, 'EXCESSIVE_WAIT', 'MINUTES'),
+                 (1, 'CHECKOUT_CAPACITY', 'PEOPLE_PER_STAFFED_COUNTER'),
+                 (0, 'CONGESTION', 'PEOPLE')) r(checkout, event_code, unit)
+      ON r.checkout = CASE WHEN z.zone_type = 'CHECKOUT' THEN 1 ELSE 0 END
+    JOIN dbo.OperationalEventType e ON e.code = r.event_code AND e.status = 'ACTIVE';
+    IF @@ROWCOUNT <> 22 THROW 51241, 'Expected 22 monitoring rules.', 1;
+
+    -- Council morning only: store the three staff check-ins at shift start in UTC (Vietnam UTC+7).
+    INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, check_in_at, created_at, updated_at)
+    SELECT slots.assignment_id, u.user_id, slots.shift_id, slots.work_date, slots.status,
+           CASE WHEN slots.work_date = @DemoDay AND sh.name = N'Morning Shift'
+                     AND slots.code IN ('D1-CASHIER-A', 'D1-FLOOR-A', 'D1-CLEANER-A')
+                THEN DATEADD(minute, DATEDIFF(minute, '00:00', sh.start_time) - 7 * 60, CAST(slots.work_date AS datetime2(3)))
+           END, @DemoNow, @DemoNow
+    FROM @DemoSlots slots
+    JOIN dbo.UserAccount u ON u.code = slots.code
+    JOIN dbo.Shift sh ON sh.shift_id = slots.shift_id;
     IF @@ROWCOUNT <> @ExpectedSlots THROW 51236, 'A scheduled staff account is missing.', 1;
+    IF (SELECT COUNT(*) FROM dbo.ShiftAssignment a JOIN dbo.Shift s ON s.shift_id = a.shift_id
+        WHERE a.work_date = @DemoDay AND a.check_in_at IS NOT NULL
+          AND s.start_time <= CAST(@DemoStart AS time) AND s.end_time >= CAST(@DemoEnd AS time)) <> 3
+        THROW 51245, 'Expected three checked-in staff covering the council slot.', 1;
     INSERT dbo.StaffZoneAssignment (shift_assignment_id, zone_id, status, assigned_at)
     SELECT slots.assignment_id, z.zone_id, 'ACTIVE', @DemoNow
     FROM @DemoSlots slots JOIN dbo.Zone z ON z.code = slots.zone_code;
