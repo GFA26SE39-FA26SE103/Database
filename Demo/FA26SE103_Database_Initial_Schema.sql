@@ -3004,30 +3004,15 @@ BEGIN TRY
     FROM @DemoSlots slots JOIN dbo.Zone z ON z.code = slots.zone_code;
     IF @@ROWCOUNT <> @ExpectedSlots THROW 51237, 'A scheduled zone is missing.', 1;
 
-    -- DS-05a uses Household Aisle over T-2 through T-1. The history camera has no active stream.
-    DECLARE @HistoryCamera uniqueidentifier = NEWID();
+    -- DS-05a: camera-free staff-reported incident history for Household Aisle.
     DECLARE @HistoryZone uniqueidentifier = (SELECT zone_id FROM dbo.Zone WHERE code = 'D1-AISLE');
     DECLARE @HistoryReporter uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-CLEANER-A');
-    DECLARE @HistoryFloorStaff uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-FLOOR-A');
     DECLARE @HistoryOperator uniqueidentifier = (SELECT user_id FROM dbo.UserAccount WHERE code = 'D1-OPERATOR-A');
-    DECLARE @HistoryEventType uniqueidentifier = (SELECT event_type_id FROM dbo.OperationalEventType WHERE code = 'CONGESTION');
     DECLARE @HistoryIncidentType uniqueidentifier = (SELECT incident_type_id FROM dbo.IncidentType WHERE code = 'SPILL_BROKEN_EQUIPMENT');
-    DECLARE @HistoryFlowTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-03');
     DECLARE @HistorySpillTaskType uniqueidentifier = (SELECT task_type_id FROM dbo.TaskType WHERE code = 'TT-06');
-    DECLARE @WarningEvent uniqueidentifier = NEWID(), @CriticalEvent uniqueidentifier = NEWID();
     DECLARE @FirstReport uniqueidentifier = NEWID(), @SecondReport uniqueidentifier = NEWID();
     DECLARE @ClosedIncident uniqueidentifier = NEWID(), @DismissedIncident uniqueidentifier = NEWID();
     DECLARE @HistorySecondDayAt datetime2(3) = DATEADD(day, 1, @DemoHistoryAt);
-
-    INSERT dbo.Camera (camera_id, floor_id, code, name, status, health_status, created_at, updated_at)
-    VALUES (@HistoryCamera, @RetailFloorId, 'CAM-D1-HISTORY', N'Household Aisle Archive', 'INACTIVE', 'UNKNOWN', @DemoHistoryAt, @DemoHistoryAt);
-
-    INSERT dbo.OperationalEvent (event_id, camera_id, zone_id, metric_value, detected_at, metadata_json, status, created_at,
-                                 event_type_id, priority, last_observed_at, cleared_at, updated_at)
-    SELECT v.event_id, @HistoryCamera, @HistoryZone, v.metric_value, v.detected_at, N'{"demo":true}', 'CLEARED', v.detected_at,
-           @HistoryEventType, v.priority, DATEADD(minute, 5, v.detected_at), DATEADD(minute, 5, v.detected_at), DATEADD(minute, 5, v.detected_at)
-    FROM (VALUES (@WarningEvent, 3, @DemoHistoryAt, 'WARNING'),
-                 (@CriticalEvent, 5, @HistorySecondDayAt, 'CRITICAL')) v(event_id, metric_value, detected_at, priority);
 
     INSERT dbo.StaffReport (report_id, reported_by_user_id, zone_id, title, status, confirmed_at, classified_at,
                             created_at, updated_at, location_description, incident_type_id, report_category)
@@ -3046,10 +3031,7 @@ BEGIN TRY
 
     INSERT dbo.Task (incident_id, zone_id, title, priority, status, current_assignee_user_id, verification_mode,
                      verified_by_user_id, verified_at, created_at, updated_at, origin_type, event_id, rejection_count, task_type_id)
-    VALUES (NULL, @HistoryZone, N'Redirect Customers in Household Aisle', 'CRITICAL', 'VERIFIED', @HistoryFloorStaff, 'MANUAL',
-            @HistoryOperator, DATEADD(minute, 5, @HistorySecondDayAt), @HistorySecondDayAt, DATEADD(minute, 5, @HistorySecondDayAt),
-            'OPERATIONAL_EVENT', @CriticalEvent, 0, @HistoryFlowTaskType),
-           (@ClosedIncident, @HistoryZone, N'Clean Spill Near Shelf H1', 'HIGH', 'VERIFIED', @HistoryReporter, 'MANUAL',
+    VALUES (@ClosedIncident, @HistoryZone, N'Clean Spill Near Shelf H1', 'HIGH', 'VERIFIED', @HistoryReporter, 'MANUAL',
             @HistoryOperator, DATEADD(minute, 80, @DemoHistoryAt), DATEADD(hour, 1, @DemoHistoryAt), DATEADD(minute, 80, @DemoHistoryAt),
             'INCIDENT', NULL, 0, @HistorySpillTaskType),
            (@DismissedIncident, @HistoryZone, N'Clean Spill Near Shelf H2', 'HIGH', 'CANCELLED', NULL, 'MANUAL',
@@ -3063,11 +3045,10 @@ BEGIN TRY
            @PlanningMonday AS reserved_swap_week,
            @DemoHistoryDay AS analytics_from, DATEADD(day, 1, @DemoHistoryDay) AS analytics_to, 'Household Aisle' AS analytics_zone,
            DATEADD(day, -30, @DemoDay) AS empty_analytics_from, DATEADD(day, -29, @DemoDay) AS empty_analytics_to,
-           2 AS expected_events, 1 AS expected_incidents, 3 AS expected_tasks,
+           0 AS expected_events, 1 AS expected_incidents, 2 AS expected_tasks,
            @DemoLocal AS seed_at_vietnam, @DemoTomorrow AS tomorrow_shift_date_vietnam;
 
-    SELECT @WarningEvent AS analytics_warning_event_id, @CriticalEvent AS analytics_critical_event_id,
-           @ClosedIncident AS analytics_closed_incident_id, @DismissedIncident AS analytics_dismissed_incident_id,
+    SELECT @ClosedIncident AS analytics_closed_incident_id, @DismissedIncident AS analytics_dismissed_incident_id,
            (SELECT task_id FROM dbo.Task WHERE incident_id = @DismissedIncident) AS task_from_dismissed_incident_id;
 
     -- The demo login password is fixed by role. Only salted hashes are written to dbo.UserAccount.
