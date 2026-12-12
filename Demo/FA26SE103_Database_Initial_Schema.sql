@@ -2772,24 +2772,25 @@ BEGIN TRY
            ('D1-MANAGER', 'manager@gmail.com', N'Store Manager', 'MANAGER', 0, NULL, 'manager123@'),
            ('D1-MANAGER-B', 'manager1@gmail.com', N'Assistant Manager', 'MANAGER', 1, NULL, 'manager123@');
 
-    -- 48 staff: 10 cashiers, 21 floor staff and 17 support staff.
+    -- 58 staff: 48 on the roster plus 2 cashiers, 5 floor staff, 2 janitors and 1 guard for Auto Assign.
     -- Keep roster ordering, but number demo email addresses within each staff specialty.
     WITH DemoStaff AS (
         SELECT g.prefix, g.email_prefix, g.display_name, g.specialty_code, s.suffix, s.number AS specialty_number,
                g.email_offset + s.number - 1 AS account_number
-        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 10, 0),
-                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 21, 10),
-                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 6, 31),
-                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 3, 37),
-                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 3, 40),
-                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 43),
-                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 3, 45))
+        FROM (VALUES ('CASHIER', 'cashier', N'Cashier', 'SPC-01', 12, 0),
+                     ('FLOOR', 'floorstaff', N'Floor Staff', 'SPC-02', 26, 12),
+                     ('CLEANER', 'janitor', N'Janitor', 'SPC-03', 8, 38),
+                     ('SECURITY', 'security', N'Security Guard', 'SPC-04', 4, 46),
+                     ('ELECTRICIAN', 'electrician', N'Electrician', 'SPC-05', 3, 50),
+                     ('PLUMBER', 'plumber', N'Plumber', 'SPC-06', 2, 53),
+                     ('TECHNICIAN', 'technician', N'Technician', 'SPC-07', 3, 55))
                      g(prefix, email_prefix, display_name, specialty_code, staff_count, email_offset)
         CROSS JOIN (VALUES ('A', 1), ('B', 2), ('C', 3), ('D', 4),
                            ('E', 5), ('F', 6), ('G', 7), ('H', 8),
                            ('I', 9), ('J', 10), ('K', 11), ('L', 12),
                            ('M', 13), ('N', 14), ('O', 15), ('P', 16),
-                           ('Q', 17), ('R', 18), ('S', 19), ('T', 20), ('U', 21)) s(suffix, number)
+                           ('Q', 17), ('R', 18), ('S', 19), ('T', 20), ('U', 21),
+                           ('V', 22), ('W', 23), ('X', 24), ('Y', 25), ('Z', 26)) s(suffix, number)
         WHERE s.number <= g.staff_count
     )
     INSERT @DemoAccounts (code, email, full_name, role_name, account_number, specialty_code, demo_password)
@@ -2847,7 +2848,7 @@ BEGIN TRY
     FROM @DemoAccounts a JOIN dbo.Role r ON r.name = a.role_name
     LEFT JOIN dbo.StaffSpecialty sp ON sp.code = a.specialty_code
     WHERE a.specialty_code IS NULL OR sp.specialty_id IS NOT NULL;
-    IF @@ROWCOUNT <> 53 THROW 51235, 'Expected 53 Defense demo accounts (48 Staff and 5 management accounts).', 1;
+    IF @@ROWCOUNT <> 63 THROW 51235, 'Expected 63 Defense demo accounts (58 Staff and 5 management accounts).', 1;
 
     -- Reserve only next week's Evening template for Manager scheduling and Auto Assign.
     DECLARE @PlanningMonday date = DATEADD(day, 7, @DemoMonday);
@@ -2897,7 +2898,7 @@ BEGIN TRY
             ('D1-CHECKOUT-2', 'CASHIER-B', 'CASHIER-F', 'CASHIER-I', '2b'),
             ('D1-CHECKOUT-1', 'CASHIER-C', 'CASHIER-G', 'CASHIER-J', '2a'),
             ('D1-CHECKOUT-3', 'CASHIER-D', 'CASHIER-H', 'CASHIER-J', '2b'),
-            -- Different teams leave A free on Fri afternoon and B free on Wed/Thu mornings.
+            -- Planning week swap: A on Wed morning for B on Fri afternoon; B covers Thu morning.
             ('GENERAL-MERCHANDISE', 'FLOOR-A', 'FLOOR-J', 'FLOOR-S', '3a'),
             ('D1-BEVERAGES', 'FLOOR-C', 'FLOOR-L', 'FLOOR-S', '3b'),
             ('D1-SNACKS', 'FLOOR-D', 'FLOOR-M', 'FLOOR-S', '3c'),
@@ -2933,6 +2934,15 @@ BEGIN TRY
     CROSS APPLY (VALUES (SUBSTRING(CHOOSE(d.weekday_index + 1, r.mon, r.tue, r.wed, r.thu, r.fri, r.sat, r.sun),
         CASE WHEN sh.name = N'Morning Shift' THEN 1
              WHEN sh.name = N'Evening Shift' OR d.week_start = @PlanningMonday THEN 3 ELSE 2 END, 1))) duty(position_code);
+
+    -- Leave the receiving days open for swap and cover, even if both work every evening.
+    -- Same-zone partners take both daytime shifts before Auto Assign runs.
+    UPDATE @DemoSlots SET code = 'D1-FLOOR-K'
+    WHERE code = 'D1-FLOOR-B' AND zone_code = 'D1-AISLE'
+      AND work_date IN (DATEADD(day, 2, @PlanningMonday), DATEADD(day, 3, @PlanningMonday));
+    UPDATE @DemoSlots SET code = 'D1-FLOOR-J'
+    WHERE code = 'D1-FLOOR-A' AND zone_code = 'GENERAL-MERCHANDISE'
+      AND work_date = DATEADD(day, 4, @PlanningMonday);
 
     IF (SELECT COUNT(*) FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @PlanningMonday) <> 2
        OR EXISTS (SELECT 1 FROM dbo.Shift WHERE supermarket_id = @DemoStoreId AND week_start = @PlanningMonday AND name = N'Evening Shift')
