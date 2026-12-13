@@ -1,13 +1,13 @@
 -- ADD-ON ONLY. Run after FA26SE103_Database_Initial_Schema.sql in the same demo database.
--- Sunday 13 Dec 2026, 02:00-06:00 Vietnam time. No reset, no changes to existing shifts.
+-- Sunday 13 Dec 2026, 06:00-10:00 Vietnam time. No reset, no changes to existing shifts.
 -- The 10:00-14:00 council assignments must already exist. Safe to rerun; never reopens a checkout.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 IF @@TRANCOUNT <> 0 THROW 51300, 'Run this script outside any existing transaction.', 1;
 
-DECLARE @day date = '20261213', @start time(0) = '02:00', @finish time(0) = '06:00',
-        @name nvarchar(200) = N'Practice 02:00-06:00', @utcOffsetMinutes int = 420;
+DECLARE @day date = '20261213', @start time(0) = '06:00', @finish time(0) = '10:00',
+        @name nvarchar(200) = N'Practice 06:00-10:00', @utcOffsetMinutes int = 420;
 DECLARE @week date = DATEADD(day, -6, @day), @store uniqueidentifier, @shift uniqueidentifier;
 DECLARE @checkIn datetime2(3) = DATEADD(minute, DATEDIFF(minute, '00:00', @start) - @utcOffsetMinutes,
                                         CAST(@day AS datetime2(3)));

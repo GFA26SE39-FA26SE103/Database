@@ -2566,7 +2566,7 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[OperationalEventType]) <> 4 THROW 51234, 'Seed count mismatch for OperationalEventType.', 1;
     INSERT dbo.[IncidentType] ([incident_type_id], [code], [name], [description], [requires_before_photo], [status])
     SELECT [incident_type_id], [code], [name], [description], [requires_before_photo], [status]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill / Broken Equipment","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"B4DF433E-F36B-1410-8EA4-00A58C1F9867","code":"FALLEN_PERSON","name":"Fallen Person","description":"A person detected lying on the floor by the approved Fallen Person AI. Created directly from the validated detection.","requires_before_photo":false,"status":"INACTIVE"}]')
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"incident_type_id":"F9C7423E-F36B-1410-8EA1-00A58C1F9867","code":"SPILL_BROKEN_EQUIPMENT","name":"Spill","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"FFC7423E-F36B-1410-8EA1-00A58C1F9867","code":"EQUIPMENT_MALFUNCTION","name":"Equipment Malfunction","description":null,"requires_before_photo":false,"status":"ACTIVE"},{"incident_type_id":"05C8423E-F36B-1410-8EA1-00A58C1F9867","code":"PATHWAY_OBSTRUCTION","name":"Pathway Obstruction","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"0BC8423E-F36B-1410-8EA1-00A58C1F9867","code":"CLEANLINESS_ISSUE","name":"Cleanliness Issue","description":null,"requires_before_photo":true,"status":"ACTIVE"},{"incident_type_id":"B4DF433E-F36B-1410-8EA4-00A58C1F9867","code":"FALLEN_PERSON","name":"Fallen Person","description":"A person detected lying on the floor by the approved Fallen Person AI. Created directly from the validated detection.","requires_before_photo":false,"status":"INACTIVE"}]')
     WITH ([incident_type_id] uniqueidentifier '$.incident_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [requires_before_photo] bit '$.requires_before_photo', [status] nvarchar(max) '$.status');
     IF (SELECT COUNT(*) FROM dbo.[IncidentType]) <> 5 THROW 51234, 'Seed count mismatch for IncidentType.', 1;
 
@@ -2580,9 +2580,6 @@ BEGIN TRY
     SELECT p.incident_type_id, t.task_type_id
     FROM (VALUES
         ('SPILL_BROKEN_EQUIPMENT', 'TT-06'),
-        ('SPILL_BROKEN_EQUIPMENT', 'TT-07'),
-        ('SPILL_BROKEN_EQUIPMENT', 'TT-08'),
-        ('SPILL_BROKEN_EQUIPMENT', 'TT-09'),
         ('EQUIPMENT_MALFUNCTION', 'TT-07'),
         ('EQUIPMENT_MALFUNCTION', 'TT-08'),
         ('EQUIPMENT_MALFUNCTION', 'TT-09'),
@@ -2592,7 +2589,7 @@ BEGIN TRY
     ) m(parent_code, task_code)
     JOIN dbo.IncidentType p ON p.code = m.parent_code
     JOIN dbo.TaskType t ON t.code = m.task_code;
-    IF (SELECT COUNT(*) FROM dbo.IncidentTypeTaskType) <> 10
+    IF (SELECT COUNT(*) FROM dbo.IncidentTypeTaskType) <> 7
         THROW 52701, 'Missing or ambiguous IncidentTypeTaskType seed data.', 1;
 
     CREATE TABLE dbo.OperationalEventTypeTaskType (
