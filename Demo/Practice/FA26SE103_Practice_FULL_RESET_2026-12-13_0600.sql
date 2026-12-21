@@ -3107,6 +3107,22 @@ DECLARE @staff table (user_id uniqueidentifier PRIMARY KEY, zone_id uniqueidenti
           AND a.check_out_at IS NULL AND za.status = 'ACTIVE' AND za.unassigned_at IS NULL) <> 3
         THROW 51305, 'Practice shift already changed or incomplete. No existing records were overwritten.', 1;
 
+CREATE TABLE dbo.StaffingRequirement (
+    staffing_requirement_id uniqueidentifier NOT NULL CONSTRAINT PK_StaffingRequirement PRIMARY KEY,
+    recommendation_id uniqueidentifier NOT NULL REFERENCES dbo.Recommendation(recommendation_id),
+    shift_id uniqueidentifier NOT NULL REFERENCES dbo.[Shift](shift_id),
+    work_date date NOT NULL,
+    zone_id uniqueidentifier NOT NULL REFERENCES dbo.Zone(zone_id),
+    specialty_id uniqueidentifier NOT NULL REFERENCES dbo.StaffSpecialty(specialty_id),
+    required_staff int NOT NULL CHECK (required_staff > 0),
+    approved_by uniqueidentifier NOT NULL REFERENCES dbo.UserAccount(user_id),
+    approved_at datetime2(3) NOT NULL,
+    status varchar(12) NOT NULL CHECK (status IN ('APPROVED','CANCELLED'))
+);
+-- Fulfillment is derived from live assignments so cancellation and swaps cannot leave stale totals.
+CREATE UNIQUE INDEX UX_StaffingRequirement_Slot ON dbo.StaffingRequirement(work_date,shift_id,zone_id,specialty_id) WHERE status='APPROVED';
+CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(recommendation_id,work_date,shift_id) WHERE status='APPROVED';
+
     COMMIT TRANSACTION;
 
     SELECT u.full_name, z.name AS zone, a.work_date, s.start_time, s.end_time,

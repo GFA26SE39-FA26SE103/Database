@@ -2578,6 +2578,22 @@ ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZo
     WHERE [policy_id] <> 'F33DBAAA-A8C5-48BA-93E3-9BEC922C473E'; -- Exclude actions for the omitted policy.
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicyAction]) <> 6 THROW 51234, 'Seed count mismatch for SLAPolicyAction.', 1;
 
+CREATE TABLE dbo.StaffingRequirement (
+    staffing_requirement_id uniqueidentifier NOT NULL CONSTRAINT PK_StaffingRequirement PRIMARY KEY,
+    recommendation_id uniqueidentifier NOT NULL REFERENCES dbo.Recommendation(recommendation_id),
+    shift_id uniqueidentifier NOT NULL REFERENCES dbo.[Shift](shift_id),
+    work_date date NOT NULL,
+    zone_id uniqueidentifier NOT NULL REFERENCES dbo.Zone(zone_id),
+    specialty_id uniqueidentifier NOT NULL REFERENCES dbo.StaffSpecialty(specialty_id),
+    required_staff int NOT NULL CHECK (required_staff > 0),
+    approved_by uniqueidentifier NOT NULL REFERENCES dbo.UserAccount(user_id),
+    approved_at datetime2(3) NOT NULL,
+    status varchar(12) NOT NULL CHECK (status IN ('APPROVED','CANCELLED'))
+);
+-- Fulfillment is derived from live assignments so cancellation and swaps cannot leave stale totals.
+CREATE UNIQUE INDEX UX_StaffingRequirement_Slot ON dbo.StaffingRequirement(work_date,shift_id,zone_id,specialty_id) WHERE status='APPROVED';
+CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(recommendation_id,work_date,shift_id) WHERE status='APPROVED';
+
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH

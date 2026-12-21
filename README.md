@@ -6,6 +6,8 @@ Part of **Supermarket Ops**, the AI-Powered Smart Supermarket Operations Monitor
 
 [Backend](https://github.com/GFA26SE39-FA26SE103/Back-End) · [Web](https://github.com/GFA26SE39-FA26SE103/Front-End) · [Mobile](https://github.com/GFA26SE39-FA26SE103/Mobile) · [AI Service](https://github.com/GFA26SE39-FA26SE103/AI-Service) · [Database](https://github.com/GFA26SE39-FA26SE103/Database)
 
+For existing stores apply [V28](FA26SE103_Database_V28_StaffingRequirement.sql) before deploying staffing approvals. It adds one table without resetting data. New setup and full demo scripts include V28.
+
 ## Choose the correct workflow
 
 | Goal | Entry point | Data impact |
