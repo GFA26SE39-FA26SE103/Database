@@ -1,6 +1,6 @@
 ﻿-- FA26SE103 schema reset. Run against the user database selected in your SQL client.
 -- WARNING: Deletes ALL user tables and their data in that database before recreating this schema.
--- Recreates schema, reference catalogs/policies, and the council demo dataset (13 Dec 2026, 12:15-13:15 Vietnam time).
+-- Manager demo uses Vietnam today. Set @ManagerDemo = 0 below for the original council scenario.
 -- After success, the results show the demo dates and fixed application logins for this demo.
 -- Camera streams, floor-plan uploads, and mobile push registration need the running application.
 -- Includes V23 activation fields. Seeded demo accounts remain ACTIVE with their fixed passwords;
@@ -1503,6 +1503,20 @@ ALTER TABLE [dbo].[NotificationRecipient] ADD  CONSTRAINT [DF_NotificationRecipi
 GO
 ALTER TABLE [dbo].[NotificationRecipient] ADD  CONSTRAINT [DF_NotificationRecipient_AttemptCount]  DEFAULT ((0)) FOR [attempt_count]
 GO
+-- Five-minute UTC intervals. One observation stream per camera, never sum overlapping cameras.
+CREATE TABLE dbo.TrafficMetricBucket (
+    zone_id uniqueidentifier NOT NULL REFERENCES dbo.Zone(zone_id),
+    bucket_utc datetime2(0) NOT NULL,
+    camera_id uniqueidentifier NOT NULL REFERENCES dbo.Camera(camera_id),
+    configuration_key nvarchar(128) NOT NULL,
+    observed_seconds int NOT NULL,
+    people_seconds bigint NOT NULL,
+    queue_seconds bigint NULL,
+    CONSTRAINT PK_TrafficMetricBucket PRIMARY KEY(zone_id,bucket_utc,camera_id),
+    CONSTRAINT CK_TrafficMetricBucket_Valid CHECK (observed_seconds BETWEEN 1 AND 300
+        AND people_seconds >= 0 AND queue_seconds >= 0 AND DATEPART(second,bucket_utc)=0 AND DATEPART(minute,bucket_utc)%5=0)
+);
+GO
 ALTER TABLE [dbo].[OperationalEvent] ADD  CONSTRAINT [DF_OperationalEvent_Id]  DEFAULT (newsequentialid()) FOR [event_id]
 GO
 ALTER TABLE [dbo].[OperationalEvent] ADD  CONSTRAINT [DF_OperationalEvent_CreatedAt]  DEFAULT (sysutcdatetime()) FOR [created_at]
@@ -2645,7 +2659,8 @@ BEGIN TRY
     VALUES (NEWID(), N'notification.push_enabled', N'true', N'BOOLEAN', NULL, @DemoNow);
     DECLARE @DemoLocal datetime2(3) = DATEADD(hour, 7, @DemoNow);
     -- Fixed council slot in Vietnam time, independent of when the seed runs.
-    DECLARE @DemoStart datetime2(0) = '2026-12-13T12:15:00';
+    DECLARE @ManagerDemo bit = 1;
+    DECLARE @DemoStart datetime2(0) = CASE WHEN @ManagerDemo=1 THEN DATEADD(minute,735,CAST(CAST(DATEADD(hour,7,@DemoNow) AS date) AS datetime2(0))) ELSE '2026-12-13T12:15:00' END;
     DECLARE @DemoEnd datetime2(0) = DATEADD(hour, 1, @DemoStart);
     DECLARE @DemoDay date = CONVERT(date, @DemoStart);
     DECLARE @DemoTomorrow date = DATEADD(day, 1, @DemoDay);
@@ -2984,7 +2999,7 @@ BEGIN TRY
     -- Council morning only: store the three staff check-ins at shift start in UTC (Vietnam UTC+7).
     INSERT dbo.ShiftAssignment (shift_assignment_id, user_id, shift_id, work_date, status, check_in_at, created_at, updated_at)
     SELECT slots.assignment_id, u.user_id, slots.shift_id, slots.work_date, slots.status,
-           CASE WHEN slots.work_date = @DemoDay AND sh.name = N'Morning Shift'
+           CASE WHEN @ManagerDemo=0 AND slots.work_date = @DemoDay AND sh.name = N'Morning Shift'
                      AND slots.code IN ('D1-CASHIER-A', 'D1-FLOOR-A', 'D1-CLEANER-A')
                 THEN DATEADD(minute, DATEDIFF(minute, '00:00', sh.start_time) - 7 * 60, CAST(slots.work_date AS datetime2(3)))
            END, @DemoNow, @DemoNow
@@ -2992,7 +3007,7 @@ BEGIN TRY
     JOIN dbo.UserAccount u ON u.code = slots.code
     JOIN dbo.Shift sh ON sh.shift_id = slots.shift_id;
     IF @@ROWCOUNT <> @ExpectedSlots THROW 51236, 'A scheduled staff account is missing.', 1;
-    IF (SELECT COUNT(*) FROM dbo.ShiftAssignment a JOIN dbo.Shift s ON s.shift_id = a.shift_id
+    IF @ManagerDemo=0 AND (SELECT COUNT(*) FROM dbo.ShiftAssignment a JOIN dbo.Shift s ON s.shift_id = a.shift_id
         WHERE a.work_date = @DemoDay AND a.check_in_at IS NOT NULL
           AND s.start_time <= CAST(@DemoStart AS time) AND s.end_time >= CAST(@DemoEnd AS time)) <> 3
         THROW 51245, 'Expected three checked-in staff covering the council slot.', 1;
@@ -3051,14 +3066,89 @@ CREATE TABLE dbo.StaffingRequirement (
 CREATE UNIQUE INDEX UX_StaffingRequirement_Slot ON dbo.StaffingRequirement(work_date,shift_id,zone_id,specialty_id) WHERE status='APPROVED';
 CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(recommendation_id,work_date,shift_id) WHERE status='APPROVED';
 
+    -- Manager rehearsal. Synthetic records simulate the LIVE path only on this reset dataset.
+    IF @ManagerDemo = 1
+    BEGIN
+        -- Keep evening shifts unassigned so Suggest assignments can fill the approved target.
+        INSERT dbo.Shift(shift_id,supermarket_id,name,start_time,end_time,status,created_at,updated_at,week_start)
+        VALUES(NEWID(),@DemoStoreId,'Evening Shift','18:00','22:00','ACTIVE',@DemoNow,@DemoNow,@PlanningMonday);
+        DECLARE @historyCam uniqueidentifier = NEWID();
+        INSERT dbo.Camera(camera_id,floor_id,code,name,status,health_status)
+        VALUES (@historyCam,@RetailFloorId,'DEMO-HISTORY','Historical observations','INACTIVE','UNKNOWN');
+
+        INSERT dbo.CheckoutCounter(zone_id,code,name,is_enabled)
+        SELECT z.zone_id, CONCAT(z.code,'-',n), CONCAT(z.name,' lane ',n),1
+        FROM dbo.Zone z CROSS JOIN (VALUES (1),(2)) lanes(n)
+        WHERE z.code IN ('D1-CHECKOUT-1','D1-CHECKOUT-2','D1-CHECKOUT-3','D1-CHECKOUT-4')
+          AND (n=1 OR z.code='D1-CHECKOUT-1');
+
+        DECLARE @past table (n int PRIMARY KEY, midnight datetime2(0));
+        INSERT @past SELECT n, DATEADD(hour,-7,CAST(DATEADD(day,-n,@DemoDay) AS datetime2(0)))
+        FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12),(13),(14)) days(n);
+
+        UPDATE a SET check_in_at=DATEADD(hour,DATEPART(hour,s.start_time),p.midnight),
+                     check_out_at=DATEADD(hour,DATEPART(hour,s.end_time),p.midnight)
+        FROM dbo.ShiftAssignment a JOIN dbo.Shift s ON a.shift_id=s.shift_id
+        JOIN @past p ON a.work_date=DATEADD(day,-p.n,@DemoDay)
+        WHERE a.status='SCHEDULED' AND p.n<>7;
+        UPDATE za SET assigned_at=DATEADD(day,-1,p.midnight)
+        FROM dbo.StaffZoneAssignment za JOIN dbo.ShiftAssignment a ON a.shift_assignment_id=za.shift_assignment_id
+        JOIN @past p ON a.work_date=DATEADD(day,-p.n,@DemoDay);
+
+        INSERT dbo.OperationalEvent(camera_id,zone_id,metric_value,detected_at,metadata_json,status,created_at,
+            event_type_id,priority,last_observed_at,cleared_at,updated_at)
+        SELECT @historyCam,z.zone_id,v.metric,t.at_utc,
+            CONCAT(N'{"videoSourceType":"',v.src,'","fixture":"manager-demo"}'),'CLEARED',t.at_utc,
+            e.event_type_id,v.severity,DATEADD(second,-1,t.end_utc),t.end_utc,t.end_utc
+        FROM @past p CROSS JOIN (VALUES
+            ('D1-CHECKOUT-1','LONG_QUEUE',1110,12,8,'WARNING',1,'LIVE'),
+            ('D1-CHECKOUT-1','LONG_QUEUE',1125,8,6,'WARNING',3,'LIVE'),
+            ('GENERAL-MERCHANDISE','CONGESTION',975,17,13,'WARNING',2,'LIVE'),
+            ('D1-BEVERAGES','CONGESTION',725,4,12,'CRITICAL',14,'LIVE'),
+            ('D1-CHECKOUT-2','LONG_QUEUE',800,3,4,'WARNING',14,'LIVE'),
+            ('D1-CHECKOUT-4','LONG_QUEUE',735,9,7,'WARNING',2,'RECORDED')
+        ) v(zone_code,event_code,mins,duration,metric,severity,stride,src)
+        JOIN dbo.Zone z ON z.code=v.zone_code JOIN dbo.OperationalEventType e ON e.code=v.event_code
+        CROSS APPLY (VALUES(DATEADD(minute,v.mins,p.midnight),DATEADD(minute,v.mins+v.duration,p.midnight))) t(at_utc,end_utc)
+        WHERE (p.n-1)%v.stride=0;
+        IF @@ROWCOUNT<>35 THROW 51350,'Check Manager event types and zones.',1;
+
+        ;WITH digits(n) AS (SELECT n FROM (VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) v(n))
+        INSERT dbo.TrafficMetricBucket(zone_id,bucket_utc,camera_id,configuration_key,observed_seconds,people_seconds,queue_seconds)
+        SELECT z.zone_id,DATEADD(minute,600+5*i.slot,p.midnight),@historyCam,'manager-demo',300,
+           300*CASE WHEN z.code='D1-CHECKOUT-1' AND i.slot BETWEEN 96 AND 107 THEN 10
+                    WHEN z.code='GENERAL-MERCHANDISE' AND i.slot BETWEEN 72 AND 83 THEN 13 ELSE 3 END,
+           CASE WHEN z.zone_type='CHECKOUT' THEN 300*CASE WHEN z.code='D1-CHECKOUT-1' AND i.slot BETWEEN 96 AND 107 THEN 8 ELSE 1 END END
+        FROM @past p CROSS JOIN digits a CROSS JOIN digits b CROSS JOIN digits c
+        CROSS APPLY (VALUES (100*a.n+10*b.n+c.n)) i(slot)
+        CROSS JOIN dbo.Zone z WHERE i.slot<144 AND z.code IN ('D1-CHECKOUT-1','D1-CHECKOUT-3','GENERAL-MERCHANDISE')
+        AND NOT (z.code='D1-CHECKOUT-3' AND p.n=2 AND i.slot BETWEEN 96 AND 107);
+
+        DECLARE @spills table(id uniqueidentifier,reported datetime2(0));
+        INSERT @spills SELECT NEWID(),DATEADD(minute,680,midnight) FROM @past WHERE n IN (1,3,5,9,12);
+        INSERT dbo.StaffReport(report_id,reported_by_user_id,zone_id,title,status,confirmed_at,classified_at,
+            created_at,updated_at,location_description,incident_type_id,report_category)
+        SELECT id,@HistoryReporter,@HistoryZone,'Spill near shelf H3','CONFIRMED',reported,reported,
+            reported,reported,'Shelf H3',@HistoryIncidentType,'POTENTIAL_INCIDENT' FROM @spills;
+        INSERT dbo.Incident(incident_id,incident_type_id,zone_id,reported_by_user_id,source_type,title,status,
+            closed_at,created_at,updated_at,staff_report_id)
+        SELECT NEWID(),@HistoryIncidentType,@HistoryZone,@HistoryReporter,'STAFF_REPORT','Spill near shelf H3','CLOSED',
+            DATEADD(minute,20,reported),reported,DATEADD(minute,20,reported),id FROM @spills;
+    END;
     COMMIT TRANSACTION;
+
+    IF @ManagerDemo=1
+        SELECT DATEADD(day,-6,@DemoDay) AS manager_from, @DemoDay AS manager_to,
+            'Checkout 1' AS focus_zone, '18:00' AS peak_hour, DATEADD(day,2,@PlanningMonday) AS staffing_date,
+            (SELECT COUNT(*) FROM dbo.OperationalEvent) AS seeded_events,
+            (SELECT COUNT(*) FROM dbo.TrafficMetricBucket) AS traffic_buckets;
 
     SELECT DB_NAME() AS database_name, @DemoDay AS demo_date_vietnam,
            @ScheduleFirst AS schedule_from, @ScheduleLast AS schedule_to,
            @PlanningMonday AS reserved_swap_week,
            @DemoHistoryDay AS analytics_from, DATEADD(day, 1, @DemoHistoryDay) AS analytics_to, 'Household Aisle' AS analytics_zone,
            DATEADD(day, -30, @DemoDay) AS empty_analytics_from, DATEADD(day, -29, @DemoDay) AS empty_analytics_to,
-           0 AS expected_events, 1 AS expected_incidents, 2 AS expected_tasks,
+           0 AS expected_events, CASE WHEN @ManagerDemo=1 THEN 2 ELSE 1 END AS expected_incidents, 2 AS expected_tasks,
            @DemoLocal AS seed_at_vietnam, @DemoTomorrow AS tomorrow_shift_date_vietnam;
 
     SELECT @ClosedIncident AS analytics_closed_incident_id, @DismissedIncident AS analytics_dismissed_incident_id,
