@@ -3077,10 +3077,9 @@ CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(rec
         VALUES (@historyCam,@RetailFloorId,'DEMO-HISTORY','Historical observations','INACTIVE','UNKNOWN');
 
         INSERT dbo.CheckoutCounter(zone_id,code,name,is_enabled)
-        SELECT z.zone_id, CONCAT(z.code,'-',n), CONCAT(z.name,' lane ',n),1
-        FROM dbo.Zone z CROSS JOIN (VALUES (1),(2)) lanes(n)
-        WHERE z.code IN ('D1-CHECKOUT-1','D1-CHECKOUT-2','D1-CHECKOUT-3','D1-CHECKOUT-4')
-          AND (n=1 OR z.code='D1-CHECKOUT-1');
+        SELECT z.zone_id, CONCAT(z.code,'-1'), CONCAT(z.name,' lane 1'),1
+        FROM dbo.Zone z
+        WHERE z.code IN ('D1-CHECKOUT-1','D1-CHECKOUT-2','D1-CHECKOUT-3','D1-CHECKOUT-4');
 
         DECLARE @past table (n int PRIMARY KEY, midnight datetime2(0));
         INSERT @past SELECT n, DATEADD(hour,-7,CAST(DATEADD(day,-n,@DemoDay) AS datetime2(0)))
@@ -3110,19 +3109,65 @@ CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(rec
         ) v(zone_code,event_code,mins,duration,metric,severity,stride,src)
         JOIN dbo.Zone z ON z.code=v.zone_code JOIN dbo.OperationalEventType e ON e.code=v.event_code
         CROSS APPLY (VALUES(DATEADD(minute,v.mins,p.midnight),DATEADD(minute,v.mins+v.duration,p.midnight))) t(at_utc,end_utc)
-        WHERE (p.n-1)%v.stride=0;
-        IF @@ROWCOUNT<>35 THROW 51350,'Check Manager event types and zones.',1;
+        WHERE (p.n-1)%v.stride=0 AND NOT (p.n=2 AND v.zone_code='D1-CHECKOUT-1');
+        IF @@ROWCOUNT<>34 THROW 51350,'Check Manager event types and zones.',1;
 
         ;WITH digits(n) AS (SELECT n FROM (VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) v(n))
         INSERT dbo.TrafficMetricBucket(zone_id,bucket_utc,camera_id,configuration_key,observed_seconds,people_seconds,queue_seconds)
         SELECT z.zone_id,DATEADD(minute,600+5*i.slot,p.midnight),@historyCam,'manager-demo',300,
            300*CASE WHEN z.code='D1-CHECKOUT-1' AND i.slot BETWEEN 96 AND 107 THEN 10
                     WHEN z.code='GENERAL-MERCHANDISE' AND i.slot BETWEEN 72 AND 83 THEN 13 ELSE 3 END,
-           CASE WHEN z.zone_type='CHECKOUT' THEN 300*CASE WHEN z.code='D1-CHECKOUT-1' AND i.slot BETWEEN 96 AND 107 THEN 8 ELSE 1 END END
+           CASE WHEN z.zone_type='CHECKOUT' THEN 300*CASE WHEN z.code='D1-CHECKOUT-1' AND i.slot BETWEEN 96 AND 107 THEN IIF(p.n=2,3,8) ELSE 1 END END
         FROM @past p CROSS JOIN digits a CROSS JOIN digits b CROSS JOIN digits c
         CROSS APPLY (VALUES (100*a.n+10*b.n+c.n)) i(slot)
         CROSS JOIN dbo.Zone z WHERE i.slot<144 AND z.code IN ('D1-CHECKOUT-1','D1-CHECKOUT-3','GENERAL-MERCHANDISE')
         AND NOT (z.code='D1-CHECKOUT-3' AND p.n=2 AND i.slot BETWEEN 96 AND 107);
+
+        -- Completed queue support trial. The API computes the outcome from the roster and all 12 samples per hour.
+        DECLARE @trialDate date=DATEADD(day,-2,@DemoDay), @trialId uniqueidentifier=NEWID(),
+            @trialAssignment uniqueidentifier=NEWID(), @trialShift uniqueidentifier, @trialZone uniqueidentifier,
+            @trialManager uniqueidentifier=(SELECT user_id FROM dbo.UserAccount WHERE code='D1-MANAGER'),
+            @trialStart datetime2=(SELECT DATEADD(hour,18,midnight) FROM @past WHERE n=2),
+            @trialApproval datetime2=(SELECT DATEADD(hour,12,midnight) FROM @past WHERE n=5);
+        SELECT @trialShift=s.shift_id, @trialZone=z.zone_id
+        FROM @DemoSlots d JOIN dbo.Shift s ON s.shift_id=d.shift_id JOIN dbo.Zone z ON z.code=d.zone_code
+        WHERE d.zone_code='D1-CHECKOUT-1' AND d.work_date=@trialDate AND s.start_time='18:00';
+
+        -- Match the historical reader's ordered UTC event fingerprint for subsequent evidence checks.
+        DECLARE @trialFingerprint varchar(64);
+        SELECT @trialFingerprint=CONVERT(varchar(64),HASHBYTES('SHA2_256',
+            STRING_AGG(CONVERT(varchar(max),LOWER(CONVERT(varchar(36),event_id)))+':'+
+                CONVERT(varchar(19),detected_at,126)+'.0000000:CLEARED:LIVE',CHAR(10))
+                WITHIN GROUP (ORDER BY LOWER(CONVERT(varchar(36),event_id)) COLLATE Latin1_General_100_BIN2)),2)
+        FROM dbo.OperationalEvent WHERE zone_id=@trialZone AND camera_id=@historyCam
+            AND detected_at < (SELECT midnight FROM @past WHERE n=8);
+        DECLARE @trialEvidence nvarchar(max) = (SELECT
+            DATEADD(day,-14,@DemoDay) AS [from],DATEADD(day,-9,@DemoDay) AS [to],
+            'Asia/Ho_Chi_Minh' AS timeZone,@trialZone AS zoneId,@trialZone AS filterZoneId,'Checkout 1' AS zoneName,
+            'LONG_QUEUE' AS eventType,'Long Queue' AS eventTypeName,18 AS localHour,COUNT(*) AS eventCount,
+            COUNT(DISTINCT CAST(DATEADD(hour,7,detected_at) AS date)) AS daysWithEvents,
+            'EVENTS' AS [source],'LIVE' AS dataScope,'historical-pattern-v3' AS ruleVersion,@trialFingerprint AS recordFingerprint
+            FROM dbo.OperationalEvent WHERE zone_id=@trialZone AND camera_id=@historyCam
+            AND detected_at < (SELECT midnight FROM @past WHERE n=8) FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+        DECLARE @trialRecords nvarchar(max)=(SELECT event_id AS recordId,'EVENTS' AS [source],'Long Queue' AS typeName,
+            'Checkout 1' AS zoneName,detected_at AS recordedAt,status,'LIVE' AS sourceKind
+            FROM dbo.OperationalEvent WHERE zone_id=@trialZone AND camera_id=@historyCam
+            AND detected_at < (SELECT midnight FROM @past WHERE n=8) FOR JSON PATH);
+        INSERT dbo.Recommendation(recommendation_id,supermarket_id,zone_id,recommendation_type,title,description,
+            supporting_data_json,status,reviewed_by_user_id,reviewed_at,generated_at)
+        VALUES (@trialId,@DemoStoreId,@trialZone,'REVIEW_HISTORICAL_CHECKOUT_COVERAGE',
+            'Queue support at Checkout 1','Assign Floor Staff to guide the queue from 18:00 to 19:00. Keep one cashier at the register.',
+            (SELECT JSON_QUERY(@trialEvidence) AS historicalEvidence, JSON_QUERY(@trialRecords) AS historicalRecords
+             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),'ACCEPTED',@trialManager,@trialApproval,DATEADD(hour,-1,@trialApproval));
+        INSERT dbo.StaffingRequirement(staffing_requirement_id,recommendation_id,shift_id,work_date,zone_id,
+            specialty_id,required_staff,approved_by,approved_at,status)
+        SELECT NEWID(),@trialId,@trialShift,@trialDate,@trialZone,specialty_id,1,@trialManager,@trialApproval,'APPROVED'
+        FROM dbo.StaffSpecialty WHERE code='SPC-02';
+        INSERT dbo.ShiftAssignment(shift_assignment_id,user_id,shift_id,work_date,status,check_in_at,check_out_at,created_at,updated_at)
+        SELECT @trialAssignment,user_id,@trialShift,@trialDate,'SCHEDULED',@trialStart,DATEADD(hour,4,@trialStart),
+            @trialApproval,DATEADD(hour,4,@trialStart) FROM dbo.UserAccount WHERE code='D1-FLOOR-Z';
+        INSERT dbo.StaffZoneAssignment(shift_assignment_id,zone_id,status,assigned_at)
+        VALUES (@trialAssignment,@trialZone,'ACTIVE',@trialApproval);
 
         DECLARE @spills table(id uniqueidentifier,reported datetime2(0));
         INSERT @spills SELECT NEWID(),DATEADD(minute,680,midnight) FROM @past WHERE n IN (1,3,5,9,12);
@@ -3138,7 +3183,7 @@ CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(rec
     COMMIT TRANSACTION;
 
     IF @ManagerDemo=1
-        SELECT DATEADD(day,-6,@DemoDay) AS manager_from, @DemoDay AS manager_to,
+        SELECT DATEADD(day,-6,@DemoDay) AS manager_from, @trialId AS impact_recommendation, @trialDate AS impact_after, @DemoDay AS manager_to,
             'Checkout 1' AS focus_zone, '18:00' AS peak_hour, DATEADD(day,2,@PlanningMonday) AS staffing_date,
             (SELECT COUNT(*) FROM dbo.OperationalEvent) AS seeded_events,
             (SELECT COUNT(*) FROM dbo.TrafficMetricBucket) AS traffic_buckets;
