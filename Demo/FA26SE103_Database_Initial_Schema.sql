@@ -3169,6 +3169,80 @@ CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(rec
         INSERT dbo.StaffZoneAssignment(shift_assignment_id,zone_id,status,assigned_at)
         VALUES (@trialAssignment,@trialZone,'ACTIVE',@trialApproval);
 
+        -- Manager scenarios. Day offsets use the store calendar. Keep Checkout 1 isolated for the completed trial.
+        -- Wait: recurring lunch peak. Capacity: 5 recent vs 1 previous. Entrance: two independent events in one hour.
+        -- Bakery: isolated short observation. Recorded video and missing provenance must not enter live analysis.
+        INSERT dbo.OperationalEvent(camera_id,zone_id,metric_value,detected_at,metadata_json,status,created_at,
+            event_type_id,priority,last_observed_at,cleared_at,updated_at)
+        SELECT @historyCam,z.zone_id,v.metric,t.at_utc,
+            CONCAT(N'{"videoSourceType":"',v.src,'","fixture":"manager-scenarios"}'),'CLEARED',t.at_utc,
+            e.event_type_id,v.severity,DATEADD(second,-1,t.end_utc),t.end_utc,t.end_utc
+        FROM @past p CROSS JOIN (VALUES
+            ('D1-CHECKOUT-2','EXCESSIVE_WAIT',735,10,3,'WARNING','LIVE','1,2,3,4,5,6,7,8,9,10,11,12,13,14'),
+            ('D1-CHECKOUT-2','EXCESSIVE_WAIT',765,7,3,'WARNING','LIVE','2,4,6,8,10,12,14'),
+            ('D1-CHECKOUT-4','CHECKOUT_CAPACITY',1035,9,3,'WARNING','LIVE','1,2,3,4,5,12'),
+            ('D1-ENTRANCE','CONGESTION',905,4,3,'WARNING','LIVE','8,10,12,14'),
+            ('D1-ENTRANCE','CONGESTION',940,4,3,'WARNING','LIVE','8,10,12,14'),
+            ('D1-BAKERY','CONGESTION',655,2,3,'WARNING','LIVE','4'),
+            ('D1-SNACKS','CONGESTION',855,5,5,'CRITICAL','RECORDED','1,2,3,4,5'),
+            ('D1-SNACKS','CONGESTION',920,7,3,'WARNING','UNKNOWN','1,2,3,4,5'),
+            ('D1-PRODUCE','CONGESTION',1160,18,4,'WARNING','LIVE','8,9,10,11,12,13,14'),
+            ('D1-CHECKOUT-3','LONG_QUEUE',805,8,6,'CRITICAL','LIVE','8,9,10,11,12,13,14')
+        ) v(zone_code,event_code,mins,duration,metric,severity,src,days_ago)
+        JOIN dbo.Zone z ON z.code=v.zone_code JOIN dbo.OperationalEventType e ON e.code=v.event_code AND e.status='ACTIVE'
+        CROSS APPLY (VALUES(DATEADD(minute,v.mins,p.midnight),DATEADD(minute,v.mins+v.duration,p.midnight))) t(at_utc,end_utc)
+        WHERE CHARINDEX(CONCAT(',',p.n,','),CONCAT(',',v.days_ago,','))>0;
+        IF @@ROWCOUNT<>60 THROW 51351,'Unexpected Manager event count.',1;
+
+        -- Include quiet five-minute periods as well as peaks for comparison and future staffing exercises.
+        ;WITH digits(n) AS (SELECT n FROM (VALUES(0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) v(n))
+        INSERT dbo.TrafficMetricBucket(zone_id,bucket_utc,camera_id,configuration_key,observed_seconds,people_seconds,queue_seconds)
+        SELECT z.zone_id,DATEADD(minute,600+5*i.slot,p.midnight),@historyCam,'manager-demo',300,
+            300*CASE WHEN z.code='D1-CHECKOUT-2' AND i.slot BETWEEN 24 AND 35 THEN 7
+                     WHEN z.code='D1-CHECKOUT-4' AND i.slot BETWEEN 84 AND 95 THEN 5
+                     WHEN z.code='D1-PRODUCE' AND i.slot BETWEEN 108 AND 119 THEN 9
+                     ELSE 3 END,
+            CASE WHEN z.zone_type='CHECKOUT' THEN 300*CASE
+                WHEN z.code='D1-CHECKOUT-2' AND i.slot BETWEEN 24 AND 35 THEN 5
+                WHEN z.code='D1-CHECKOUT-4' AND i.slot BETWEEN 84 AND 95 THEN 3 ELSE 1 END END
+        FROM @past p CROSS JOIN digits a CROSS JOIN digits b CROSS JOIN digits c
+        CROSS APPLY (VALUES (100*a.n+10*b.n+c.n)) i(slot)
+        CROSS JOIN dbo.Zone z WHERE i.slot<144 AND z.code IN ('D1-CHECKOUT-2','D1-CHECKOUT-4','D1-PRODUCE','D1-ENTRANCE');
+        UPDATE b SET people_seconds=2400,queue_seconds=1800
+        FROM dbo.TrafficMetricBucket b JOIN dbo.Zone z ON z.zone_id=b.zone_id
+        JOIN @past p ON b.bucket_utc>=DATEADD(hour,13,p.midnight) AND b.bucket_utc<DATEADD(hour,14,p.midnight)
+        WHERE z.code='D1-CHECKOUT-3' AND p.n>=8 AND b.camera_id=@historyCam;
+
+        -- Report-linked incidents. The dismissed and single-report cases exercise eligibility and monitoring.
+        DECLARE @cases table (id uniqueidentifier PRIMARY KEY, zone_id uniqueidentifier, type_id uniqueidentifier,
+            title nvarchar(180), reported datetime2(0), disposition varchar(20));
+        INSERT @cases
+        SELECT NEWID(),z.zone_id,it.incident_type_id,v.title,DATEADD(minute,v.mins,p.midnight),v.disposition
+        FROM @past p CROSS JOIN (VALUES
+            ('D1-FROZEN','EQUIPMENT_MALFUNCTION',855,'Freezer temperature alarm','CLOSED','1,2,3,4,5,6,7,8,9,10,11,12,13,14'),
+            ('D1-EXIT','PATHWAY_OBSTRUCTION',1090,'Cart blocking exit aisle','CLOSED','3,9,13'),
+            ('D1-EXIT','PATHWAY_OBSTRUCTION',1130,'Delivery crates blocking exit','CLOSED','3,9,13'),
+            ('D1-DAIRY','CLEANLINESS_ISSUE',645,'Dirty dairy display','CLOSED','2,6,10,14'),
+            ('D1-DAIRY','CLEANLINESS_ISSUE',995,'Debris by dairy shelves','CLOSED','4,8,12'),
+            ('D1-BAKERY','EQUIPMENT_MALFUNCTION',925,'Display light fault','CLOSED','5'),
+            ('D1-BAKERY','EQUIPMENT_MALFUNCTION',930,'Unconfirmed display fault','DISMISSED','2,4,6'),
+            ('D1-CARE','SPILL_BROKEN_EQUIPMENT',800,'Leaking soap bottle','CLOSED','8,9,10,11,12,13,14'),
+            ('D1-STORAGE','PATHWAY_OBSTRUCTION',690,'Pallet obstructing access','CLOSED','8,9,10,11,12,13,14'),
+            ('D1-BREAK','CLEANLINESS_ISSUE',1210,'Waste bin overflow','CLOSED','8,9,10,11,12,13,14')
+        ) v(zone_code,type_code,mins,title,disposition,days_ago)
+        JOIN dbo.Zone z ON z.code=v.zone_code JOIN dbo.IncidentType it ON it.code=v.type_code AND it.status='ACTIVE'
+        WHERE CHARINDEX(CONCAT(',',p.n,','),CONCAT(',',v.days_ago,','))>0;
+        IF @@ROWCOUNT<>52 THROW 51352,'Unexpected Manager incident count.',1;
+        INSERT dbo.StaffReport(report_id,reported_by_user_id,zone_id,title,status,confirmed_at,classified_at,
+            created_at,updated_at,location_description,incident_type_id,report_category)
+        SELECT c.id,@HistoryReporter,c.zone_id,c.title,'CONFIRMED',c.reported,c.reported,
+            c.reported,c.reported,z.name,c.type_id,'POTENTIAL_INCIDENT' FROM @cases c JOIN dbo.Zone z ON z.zone_id=c.zone_id;
+        INSERT dbo.Incident(incident_id,incident_type_id,zone_id,reported_by_user_id,source_type,title,status,status_reason,
+            closed_at,created_at,updated_at,staff_report_id)
+        SELECT NEWID(),type_id,zone_id,@HistoryReporter,'STAFF_REPORT',title,disposition,
+            CASE WHEN disposition='DISMISSED' THEN 'Not confirmed on inspection' END,
+            DATEADD(minute,20,reported),reported,DATEADD(minute,20,reported),id FROM @cases;
+
         DECLARE @spills table(id uniqueidentifier,reported datetime2(0));
         INSERT @spills SELECT NEWID(),DATEADD(minute,680,midnight) FROM @past WHERE n IN (1,3,5,9,12);
         INSERT dbo.StaffReport(report_id,reported_by_user_id,zone_id,title,status,confirmed_at,classified_at,
