@@ -8,6 +8,18 @@ Part of **Supermarket Ops**, the AI-Powered Smart Supermarket Operations Monitor
 
 For existing stores apply [V28](FA26SE103_Database_V28_StaffingRequirement.sql) before deploying staffing approvals. It adds one table without resetting data. New setup and full demo scripts include V28.
 
+### Spill and obstruction schema (V30)
+
+After V29, review [V30](FA26SE103_Database_V30_Hazard_Incident_Rules.sql) with the matching Backend release. It reuses `MonitoringConfiguration`, `MonitoringRule`, `CameraZoneMapping` ROI and `IncidentDetection`; no new hazard table or detector selector. Stop AI workers during the schema change. The migration is transactional and rerunnable, performs no row updates/deletes or catalog/SLA changes, and enables no rules. Back up first: removing `detector_code` intentionally discards that column's values, not the detection rows. Unexpected dependencies fail and roll back rather than being forcibly removed.
+
+- Rules select exactly one outcome: `OPERATIONAL_EVENT` + `event_type_id`, or `INCIDENT` + `incident_type_id`. Event thresholds remain required, nonnegative and strictly increasing, with a nonblank unit; incident warning/critical thresholds and unit must all be null. Filtered unique indexes allow at most one rule per configuration and incident type (independently of the existing event-type uniqueness).
+- Backend owns validation/interpretation of `parameters_json` (`minConfidence`, `minBlockRatio`, `diffThreshold`, `referenceVersion`) and automatic Incident + Task creation. Existing per-rule `sustain_sec`, `clear_duration_sec`, `cooldown_sec`, `enabled` and JSON validity checks remain in place. Explicitly provision hazard rules with `enabled = 0`; enable only after ROI/reference calibration and Backend readiness.
+- Detection methods are `POSE`, `BOX`, `OBSTRUCTION`, `SPILL` in `nvarchar(30)`; `track_id` may be null, otherwise must be positive. Existing Fallen Person rows and episode uniqueness remain intact.
+- Existing internal codes stay `SPILL_BROKEN_EQUIPMENT` → `TT-06` and `PATHWAY_OBSTRUCTION` → `TT-10`. V30 does not rewrite deployed mappings or SLA policies. Fresh setup's legacy extra spill repair mappings are removed to match the maintained demo's spill-only mapping; other mappings/policies are unchanged.
+- Setup, Initial Schema, Mock and Practice FULL_RESET embed their own schema (no includes). Additive Practice inherits the schema from Initial Schema and needs no schema copy; upgrade an older existing practice database with V30 separately.
+
+Offline checks: `python -m unittest discover -s tests -p "test_incident*.py"` with `INCIDENT_TEST_SQL_SERVER` unset. These checks do not establish SQL Server execution, migration application or runtime idempotency proof.
+
 ## Choose the correct workflow
 
 | Goal | Entry point | Data impact |

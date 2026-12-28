@@ -1,4 +1,4 @@
-﻿-- FA26SE103 schema reset. Run against the user database selected in your SQL client.
+-- FA26SE103 schema reset. Run against the user database selected in your SQL client.
 -- WARNING: Deletes ALL user tables and their data in that database before recreating this schema.
 -- Manager demo uses Vietnam today. Set @ManagerDemo = 0 below for the original council scenario.
 -- After success, the results show the demo dates and fixed application logins for this demo.
@@ -335,9 +335,9 @@ GO
 CREATE TABLE [dbo].[MonitoringRule](
 	[rule_id] [uniqueidentifier] NOT NULL,
 	[config_id] [uniqueidentifier] NOT NULL,
-	[warning_threshold] [decimal](18, 4) NOT NULL,
-	[critical_threshold] [decimal](18, 4) NOT NULL,
-	[threshold_unit] [nvarchar](30) NOT NULL,
+	[warning_threshold] [decimal](18, 4) NULL,
+	[critical_threshold] [decimal](18, 4) NULL,
+	[threshold_unit] [nvarchar](30) NULL,
 	[sustain_sec] [int] NOT NULL,
 	[cooldown_sec] [int] NOT NULL,
 	[parameters_json] [nvarchar](max) NULL,
@@ -345,6 +345,7 @@ CREATE TABLE [dbo].[MonitoringRule](
 	[created_at] [datetime2](3) NOT NULL,
 	[updated_at] [datetime2](3) NOT NULL,
 	[event_type_id] [uniqueidentifier] NULL,
+	[incident_type_id] [uniqueidentifier] NULL,
 	[outcome_type] [nvarchar](40) NOT NULL,
 	[clear_duration_sec] [int] NOT NULL,
  CONSTRAINT [PK_MonitoringRule] PRIMARY KEY CLUSTERED
@@ -1114,6 +1115,9 @@ CREATE NONCLUSTERED INDEX [IX_MonitoringRule_EventTypeId] ON [dbo].[MonitoringRu
 	[event_type_id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_IncidentType] ON [dbo].[MonitoringRule] ([config_id], [incident_type_id]) WHERE [outcome_type]=N'INCIDENT' AND [incident_type_id] IS NOT NULL;
+GO
+
 CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_EventType] ON [dbo].[MonitoringRule]
 (
 	[config_id] ASC,
@@ -1758,6 +1762,9 @@ REFERENCES [dbo].[Zone] ([zone_id])
 GO
 ALTER TABLE [dbo].[MonitoringConfiguration] CHECK CONSTRAINT [FK_MonitoringConfiguration_Zone]
 GO
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [FK_MonitoringRule_IncidentType] FOREIGN KEY ([incident_type_id]) REFERENCES [dbo].[IncidentType] ([incident_type_id]);
+GO
+
 ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_Configuration] FOREIGN KEY([config_id])
 REFERENCES [dbo].[MonitoringConfiguration] ([config_id])
 GO
@@ -2192,11 +2199,11 @@ ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRul
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Cooldown]
 GO
-ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL))
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL AND [incident_type_id] IS NULL) OR ([outcome_type]=N'INCIDENT' AND [event_type_id] IS NULL AND [incident_type_id] IS NOT NULL))
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome]
 GO
-ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_OutcomeType] CHECK (([outcome_type]=N'OPERATIONAL_EVENT'))
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_OutcomeType] CHECK ([outcome_type] IN (N'OPERATIONAL_EVENT', N'INCIDENT'))
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_OutcomeType]
 GO
@@ -2208,11 +2215,11 @@ ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRul
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Sustain]
 GO
-ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Thresholds] CHECK  (([warning_threshold]>=(0) AND [critical_threshold]>[warning_threshold]))
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Thresholds] CHECK (([outcome_type]=N'INCIDENT' AND [warning_threshold] IS NULL AND [critical_threshold] IS NULL) OR ([outcome_type]=N'OPERATIONAL_EVENT' AND [warning_threshold] IS NOT NULL AND [critical_threshold] IS NOT NULL AND [warning_threshold]>=(0) AND [critical_threshold]>[warning_threshold]))
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Thresholds]
 GO
-ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Unit] CHECK  ((len(ltrim(rtrim([threshold_unit])))>(0)))
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Unit] CHECK (([outcome_type]=N'INCIDENT' AND [threshold_unit] IS NULL) OR ([outcome_type]=N'OPERATIONAL_EVENT' AND [threshold_unit] IS NOT NULL AND len(ltrim(rtrim([threshold_unit])))>(0)))
 GO
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Unit]
 GO
@@ -2509,16 +2516,15 @@ GO
 
 -- Reference-data snapshot from FA26SE103_Dev (source selection supplied by the team).
 -- Seed contains catalog/policy rows only; no users, credentials, or operational records.
--- Fallen Person detection schema synchronized from FA26SE103 (2026-12-09).
+-- Shared AI detection evidence: Fallen Person, Spill and Pathway Obstruction.
 CREATE TABLE [dbo].[IncidentDetection] (
     [incident_id] [uniqueidentifier] NOT NULL,
     [camera_id] [uniqueidentifier] NOT NULL,
     [zone_id] [uniqueidentifier] NOT NULL,
-    [detector_code] [nvarchar](40) NOT NULL,
     [ai_session_id] [uniqueidentifier] NOT NULL,
     [episode_id] [uniqueidentifier] NOT NULL,
-    [track_id] [int] NOT NULL,
-    [detection_method] [nvarchar](10) NOT NULL,
+    [track_id] [int] NULL,
+    [detection_method] [nvarchar](30) NOT NULL,
     [confidence] [decimal](5,4) NOT NULL,
     [detected_at] [datetime2](3) NOT NULL,
     [last_observed_at] [datetime2](3) NOT NULL,
@@ -2538,15 +2544,13 @@ ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [FK_IncidentDete
 GO
 ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Confidence] CHECK ([confidence]>=(0) AND [confidence]<=(1));
 GO
-ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Detector] CHECK ([detector_code]=N'FALLEN_PERSON_POSE_V1');
-GO
 ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Metadata] CHECK ([metadata_json] IS NULL OR isjson([metadata_json])=(1));
 GO
-ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Method] CHECK ([detection_method]=N'BOX' OR [detection_method]=N'POSE');
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Method] CHECK ([detection_method] IN (N'POSE', N'BOX', N'OBSTRUCTION', N'SPILL'));
 GO
 ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Times] CHECK ([last_observed_at]>=[detected_at] AND ([ended_at] IS NULL OR [ended_at]>=[detected_at]));
 GO
-ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Track] CHECK ([track_id]>(0));
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Track] CHECK ([track_id] IS NULL OR [track_id]>(0));
 GO
 CREATE NONCLUSTERED INDEX [IX_IncidentDetection_Camera_Zone_Open] ON [dbo].[IncidentDetection] ([camera_id], [zone_id]) WHERE ([ended_at] IS NULL);
 GO

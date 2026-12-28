@@ -309,9 +309,9 @@ SET QUOTED_IDENTIFIER ON
 CREATE TABLE [dbo].[MonitoringRule](
 	[rule_id] [uniqueidentifier] NOT NULL,
 	[config_id] [uniqueidentifier] NOT NULL,
-	[warning_threshold] [decimal](18, 4) NOT NULL,
-	[critical_threshold] [decimal](18, 4) NOT NULL,
-	[threshold_unit] [nvarchar](30) NOT NULL,
+	[warning_threshold] [decimal](18, 4) NULL,
+	[critical_threshold] [decimal](18, 4) NULL,
+	[threshold_unit] [nvarchar](30) NULL,
 	[sustain_sec] [int] NOT NULL,
 	[cooldown_sec] [int] NOT NULL,
 	[parameters_json] [nvarchar](max) NULL,
@@ -319,6 +319,7 @@ CREATE TABLE [dbo].[MonitoringRule](
 	[created_at] [datetime2](3) NOT NULL,
 	[updated_at] [datetime2](3) NOT NULL,
 	[event_type_id] [uniqueidentifier] NULL,
+	[incident_type_id] [uniqueidentifier] NULL,
 	[outcome_type] [nvarchar](40) NOT NULL,
 	[clear_duration_sec] [int] NOT NULL,
  CONSTRAINT [PK_MonitoringRule] PRIMARY KEY CLUSTERED
@@ -1089,6 +1090,8 @@ CREATE NONCLUSTERED INDEX [IX_MonitoringRule_EventTypeId] ON [dbo].[MonitoringRu
 	[event_type_id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 
+CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_IncidentType] ON [dbo].[MonitoringRule] ([config_id], [incident_type_id]) WHERE [outcome_type]=N'INCIDENT' AND [incident_type_id] IS NOT NULL;
+
 CREATE UNIQUE NONCLUSTERED INDEX [UX_MonitoringRule_Config_EventType] ON [dbo].[MonitoringRule]
 (
 	[config_id] ASC,
@@ -1722,6 +1725,8 @@ REFERENCES [dbo].[Zone] ([zone_id])
 
 ALTER TABLE [dbo].[MonitoringConfiguration] CHECK CONSTRAINT [FK_MonitoringConfiguration_Zone]
 
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [FK_MonitoringRule_IncidentType] FOREIGN KEY ([incident_type_id]) REFERENCES [dbo].[IncidentType] ([incident_type_id]);
+
 ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [FK_MonitoringRule_Configuration] FOREIGN KEY([config_id])
 REFERENCES [dbo].[MonitoringConfiguration] ([config_id])
 
@@ -2128,7 +2133,7 @@ ALTER TABLE [dbo].[Incident]  WITH CHECK ADD  CONSTRAINT [CK_Incident_SlaSnapsho
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_SlaSnapshotJson]
 
-ALTER TABLE [dbo].[Incident] WITH CHECK ADD CONSTRAINT [CK_Incident_Source] CHECK (([source_type]=N'STAFF_REPORT' AND [staff_report_id] IS NOT NULL))
+ALTER TABLE [dbo].[Incident] WITH CHECK ADD CONSTRAINT [CK_Incident_Source] CHECK ([source_type]=N'STAFF_REPORT' AND [staff_report_id] IS NOT NULL OR [source_type]=N'AI_DETECTION' AND [staff_report_id] IS NULL AND [reported_by_user_id] IS NULL)
 
 ALTER TABLE [dbo].[Incident] CHECK CONSTRAINT [CK_Incident_Source]
 
@@ -2160,11 +2165,11 @@ ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRul
 
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Cooldown]
 
-ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL))
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome] CHECK (([outcome_type]=N'OPERATIONAL_EVENT' AND [event_type_id] IS NOT NULL AND [incident_type_id] IS NULL) OR ([outcome_type]=N'INCIDENT' AND [event_type_id] IS NULL AND [incident_type_id] IS NOT NULL))
 
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_ExactlyOneOutcome]
 
-ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_OutcomeType] CHECK (([outcome_type]=N'OPERATIONAL_EVENT'))
+ALTER TABLE [dbo].[MonitoringRule] WITH CHECK ADD CONSTRAINT [CK_MonitoringRule_OutcomeType] CHECK ([outcome_type] IN (N'OPERATIONAL_EVENT', N'INCIDENT'))
 
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_OutcomeType]
 
@@ -2176,11 +2181,11 @@ ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRul
 
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Sustain]
 
-ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Thresholds] CHECK  (([warning_threshold]>=(0) AND [critical_threshold]>[warning_threshold]))
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Thresholds] CHECK (([outcome_type]=N'INCIDENT' AND [warning_threshold] IS NULL AND [critical_threshold] IS NULL) OR ([outcome_type]=N'OPERATIONAL_EVENT' AND [warning_threshold] IS NOT NULL AND [critical_threshold] IS NOT NULL AND [warning_threshold]>=(0) AND [critical_threshold]>[warning_threshold]))
 
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Thresholds]
 
-ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Unit] CHECK  ((len(ltrim(rtrim([threshold_unit])))>(0)))
+ALTER TABLE [dbo].[MonitoringRule]  WITH CHECK ADD  CONSTRAINT [CK_MonitoringRule_Unit] CHECK (([outcome_type]=N'INCIDENT' AND [threshold_unit] IS NULL) OR ([outcome_type]=N'OPERATIONAL_EVENT' AND [threshold_unit] IS NOT NULL AND len(ltrim(rtrim([threshold_unit])))>(0)))
 
 ALTER TABLE [dbo].[MonitoringRule] CHECK CONSTRAINT [CK_MonitoringRule_Unit]
 
@@ -2481,6 +2486,46 @@ ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZo
 
 
 
+-- Shared AI detection evidence; no detector selector or enabled hazard rules.
+CREATE TABLE [dbo].[IncidentDetection] (
+    [incident_id] [uniqueidentifier] NOT NULL,
+    [camera_id] [uniqueidentifier] NOT NULL,
+    [zone_id] [uniqueidentifier] NOT NULL,
+    [ai_session_id] [uniqueidentifier] NOT NULL,
+    [episode_id] [uniqueidentifier] NOT NULL,
+    [track_id] [int] NULL,
+    [detection_method] [nvarchar](30) NOT NULL,
+    [confidence] [decimal](5,4) NOT NULL,
+    [detected_at] [datetime2](3) NOT NULL,
+    [last_observed_at] [datetime2](3) NOT NULL,
+    [ended_at] [datetime2](3) NULL,
+    [evidence_url] [nvarchar](1000) NULL,
+    [metadata_json] [nvarchar](max) NULL,
+    [created_at] [datetime2](3) NOT NULL CONSTRAINT [DF_IncidentDetection_CreatedAt] DEFAULT (sysutcdatetime()),
+    [updated_at] [datetime2](3) NOT NULL CONSTRAINT [DF_IncidentDetection_UpdatedAt] DEFAULT (sysutcdatetime()),
+    CONSTRAINT [PK_IncidentDetection] PRIMARY KEY CLUSTERED ([incident_id])
+);
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [FK_IncidentDetection_Camera] FOREIGN KEY ([camera_id]) REFERENCES [dbo].[Camera] ([camera_id]);
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [FK_IncidentDetection_Incident] FOREIGN KEY ([incident_id]) REFERENCES [dbo].[Incident] ([incident_id]);
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [FK_IncidentDetection_Zone] FOREIGN KEY ([zone_id]) REFERENCES [dbo].[Zone] ([zone_id]);
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Confidence] CHECK ([confidence]>=(0) AND [confidence]<=(1));
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Metadata] CHECK ([metadata_json] IS NULL OR isjson([metadata_json])=(1));
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Method] CHECK ([detection_method] IN (N'POSE', N'BOX', N'OBSTRUCTION', N'SPILL'));
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Times] CHECK ([last_observed_at]>=[detected_at] AND ([ended_at] IS NULL OR [ended_at]>=[detected_at]));
+
+ALTER TABLE [dbo].[IncidentDetection] WITH CHECK ADD CONSTRAINT [CK_IncidentDetection_Track] CHECK ([track_id] IS NULL OR [track_id]>(0));
+
+CREATE NONCLUSTERED INDEX [IX_IncidentDetection_Camera_Zone_Open] ON [dbo].[IncidentDetection] ([camera_id], [zone_id]) WHERE ([ended_at] IS NULL);
+
+CREATE UNIQUE NONCLUSTERED INDEX [UX_IncidentDetection_Episode] ON [dbo].[IncidentDetection] ([ai_session_id], [episode_id]);
+
     -- Bootstrap reference data only.
     INSERT dbo.[Role] ([role_id], [name], [description])
     SELECT [role_id], [name], [description]
@@ -2521,9 +2566,6 @@ ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZo
     SELECT p.incident_type_id, t.task_type_id
     FROM (VALUES
         ('SPILL_BROKEN_EQUIPMENT', 'TT-06'),
-        ('SPILL_BROKEN_EQUIPMENT', 'TT-07'),
-        ('SPILL_BROKEN_EQUIPMENT', 'TT-08'),
-        ('SPILL_BROKEN_EQUIPMENT', 'TT-09'),
         ('EQUIPMENT_MALFUNCTION', 'TT-07'),
         ('EQUIPMENT_MALFUNCTION', 'TT-08'),
         ('EQUIPMENT_MALFUNCTION', 'TT-09'),
@@ -2538,7 +2580,7 @@ ALTER TABLE [dbo].[ZoneAdjacency] CHECK CONSTRAINT [CK_ZoneAdjacency_DifferentZo
     ) m(parent_code, task_code)
     JOIN dbo.IncidentType p ON p.code = m.parent_code
     JOIN dbo.TaskType t ON t.code = m.task_code;
-    IF (SELECT COUNT(*) FROM dbo.IncidentTypeTaskType) <> 14 + (SELECT COUNT(*) FROM dbo.IncidentType WHERE code = 'FALLEN_PERSON')
+    IF (SELECT COUNT(*) FROM dbo.IncidentTypeTaskType) <> 11 + (SELECT COUNT(*) FROM dbo.IncidentType WHERE code = 'FALLEN_PERSON')
         THROW 52701, 'Missing or ambiguous IncidentTypeTaskType seed data.', 1;
 
     CREATE TABLE dbo.OperationalEventTypeTaskType (
