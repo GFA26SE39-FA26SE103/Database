@@ -3127,6 +3127,39 @@ CREATE TABLE dbo.StaffingRequirement (
 CREATE UNIQUE INDEX UX_StaffingRequirement_Slot ON dbo.StaffingRequirement(work_date,shift_id,zone_id,specialty_id) WHERE status='APPROVED';
 CREATE UNIQUE INDEX UX_StaffingRequirement_Source ON dbo.StaffingRequirement(recommendation_id,work_date,shift_id) WHERE status='APPROVED';
 
+-- V31: objects the AI looks for in pathway obstruction monitoring. Admin maintains the list.
+CREATE TABLE dbo.ObstructionObject (
+    obstruction_object_id uniqueidentifier NOT NULL CONSTRAINT DF_ObstructionObject_Id DEFAULT (newsequentialid())
+        CONSTRAINT PK_ObstructionObject PRIMARY KEY,
+    name nvarchar(100) NOT NULL,
+    prompt nvarchar(40) NOT NULL CONSTRAINT UQ_ObstructionObject_Prompt UNIQUE,
+    status nvarchar(20) NOT NULL CONSTRAINT DF_ObstructionObject_Status DEFAULT (N'ACTIVE')
+        CONSTRAINT CK_ObstructionObject_Status CHECK (status IN (N'ACTIVE', N'INACTIVE')),
+    created_at datetime2(3) NOT NULL CONSTRAINT DF_ObstructionObject_CreatedAt DEFAULT (sysutcdatetime()),
+    updated_at datetime2(3) NOT NULL CONSTRAINT DF_ObstructionObject_UpdatedAt DEFAULT (sysutcdatetime()),
+    CONSTRAINT CK_ObstructionObject_Text CHECK (LEN(LTRIM(RTRIM(name))) > 0 AND LEN(LTRIM(RTRIM(prompt))) > 0)
+);
+INSERT dbo.ObstructionObject (name, prompt) VALUES
+    (N'Cardboard box', N'cardboard box'), (N'Shopping cart', N'shopping cart'), (N'Pallet', N'pallet'),
+    (N'Hand truck', N'hand truck'), (N'Ladder', N'ladder'), (N'Plastic crate', N'plastic crate'), (N'Trolley', N'trolley');
+
+-- V29/V32: five-minute UTC intervals, live camera and recorded video kept apart.
+CREATE TABLE dbo.TrafficMetricBucket (
+    zone_id uniqueidentifier NOT NULL REFERENCES dbo.Zone(zone_id),
+    bucket_utc datetime2(0) NOT NULL,
+    camera_id uniqueidentifier NOT NULL REFERENCES dbo.Camera(camera_id),
+    configuration_key nvarchar(128) NOT NULL,
+    observed_seconds int NOT NULL,
+    people_seconds bigint NOT NULL,
+    queue_seconds bigint NULL,
+    source_type nvarchar(20) NOT NULL CONSTRAINT DF_TrafficMetricBucket_Source DEFAULT (N'LIVE')
+        CONSTRAINT CK_TrafficMetricBucket_Source CHECK (source_type IN (N'LIVE', N'RECORDED')),
+    CONSTRAINT PK_TrafficMetricBucket PRIMARY KEY(zone_id,bucket_utc,camera_id,source_type),
+    CONSTRAINT CK_TrafficMetricBucket_Valid CHECK (observed_seconds BETWEEN 1 AND 300
+        AND people_seconds >= 0 AND queue_seconds >= 0 AND DATEPART(second,bucket_utc)=0 AND DATEPART(minute,bucket_utc)%5=0)
+);
+
+
     COMMIT TRANSACTION;
 
     SELECT u.full_name, z.name AS zone, a.work_date, s.start_time, s.end_time,
