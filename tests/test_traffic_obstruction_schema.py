@@ -1,0 +1,29 @@
+"""Offline structural contracts only: never opens a SQL connection."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMAS = [ROOT / "Setup/FA26SE103_Create_Schema.sql",
+           *sorted((ROOT / "Demo").glob("*.sql")),
+           ROOT / "Demo/Practice/FA26SE103_Practice_FULL_RESET_2026-12-13_0600.sql"]
+
+
+class TrafficObstructionSchemaTests(unittest.TestCase):
+    def test_full_schemas_include_both_tables(self):
+        for path in SCHEMAS:
+            with self.subTest(script=path.name):
+                sql = path.read_text(encoding="utf-8-sig")
+                self.assertEqual(1, sql.count("CREATE TABLE dbo.ObstructionObject"))
+                self.assertEqual(1, sql.count("CREATE TABLE dbo.TrafficMetricBucket"))
+                self.assertIn("PRIMARY KEY(zone_id,bucket_utc,camera_id,source_type)", sql)
+
+    def test_migrations_only_add(self):
+        for name in ("V31_Obstruction_Objects", "V32_Traffic_Source"):
+            sql = (ROOT / f"FA26SE103_Database_{name}.sql").read_text(encoding="utf-8")
+            code = re.sub(r"--[^\n]*", "", sql)
+            self.assertNotRegex(code, r"(?i)\b(DELETE|TRUNCATE|UPDATE|MERGE)\b|DROP\s+(TABLE|COLUMN)")
+
+
+if __name__ == "__main__":
+    unittest.main()
