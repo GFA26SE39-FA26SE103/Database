@@ -2582,7 +2582,7 @@ BEGIN TRY
     IF (SELECT COUNT(*) FROM dbo.[TaskType]) <> 12 THROW 51234, 'Seed count mismatch for TaskType.', 1;
     INSERT dbo.[OperationalEventType] ([event_type_id], [code], [name], [description], [measurement_type], [status])
     SELECT [event_type_id], [code], [name], [description], [measurement_type], [status]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"event_type_id":"A976BFD1-125B-4EEC-96FF-0B1A94B15F9F","code":"CHECKOUT_CAPACITY","name":"Checkout Capacity Issue","description":null,"measurement_type":"CHECKOUT_CAPACITY","status":"ACTIVE"},{"event_type_id":"5408F066-5F5C-47EB-A175-136E889F5DDF","code":"CONGESTION","name":"Overcrowding / Congestion","description":null,"measurement_type":"PEOPLE_COUNT","status":"ACTIVE"},{"event_type_id":"DDE08EA2-42FC-4B62-9A94-53389FC4367E","code":"LONG_QUEUE","name":"Long Queue","description":null,"measurement_type":"QUEUE_LENGTH","status":"ACTIVE"},{"event_type_id":"105F035D-703E-4B15-AB8A-5B6CAD7F0FEA","code":"EXCESSIVE_WAIT","name":"Excessive Waiting Time","description":null,"measurement_type":"WAITING_TIME","status":"ACTIVE"}]')
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"event_type_id":"A976BFD1-125B-4EEC-96FF-0B1A94B15F9F","code":"CHECKOUT_CAPACITY","name":"Checkout Capacity Issue","description":null,"measurement_type":"CHECKOUT_CAPACITY","status":"ACTIVE"},{"event_type_id":"5408F066-5F5C-47EB-A175-136E889F5DDF","code":"CONGESTION","name":"Overcrowding / Congestion","description":null,"measurement_type":"CROWD_DENSITY","status":"ACTIVE"},{"event_type_id":"DDE08EA2-42FC-4B62-9A94-53389FC4367E","code":"LONG_QUEUE","name":"Long Queue","description":null,"measurement_type":"QUEUE_LENGTH","status":"ACTIVE"},{"event_type_id":"105F035D-703E-4B15-AB8A-5B6CAD7F0FEA","code":"EXCESSIVE_WAIT","name":"Excessive Waiting Time","description":null,"measurement_type":"WAITING_TIME","status":"ACTIVE"}]')
     WITH ([event_type_id] uniqueidentifier '$.event_type_id', [code] nvarchar(max) '$.code', [name] nvarchar(max) '$.name', [description] nvarchar(max) '$.description', [measurement_type] nvarchar(max) '$.measurement_type', [status] nvarchar(max) '$.status');
     IF (SELECT COUNT(*) FROM dbo.[OperationalEventType]) <> 4 THROW 51234, 'Seed count mismatch for OperationalEventType.', 1;
     INSERT dbo.[IncidentType] ([incident_type_id], [code], [name], [description], [requires_before_photo], [status])
@@ -2654,9 +2654,9 @@ BEGIN TRY
     WITH ([action_id] uniqueidentifier '$.action_id', [policy_id] uniqueidentifier '$.policy_id', [target_role_id] uniqueidentifier '$.target_role_id', [action_type] nvarchar(max) '$.action_type', [execution_mode] nvarchar(max) '$.execution_mode', [condition_json] nvarchar(max) '$.condition_json', [action_parameters_json] nvarchar(max) '$.action_parameters_json', [is_enabled] bit '$.is_enabled');
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicyAction]) <> 8 THROW 51234, 'Seed count mismatch for SLAPolicyAction.', 1;
 
-    -- Main monitoring demo: CONGESTION, triggered by PEOPLE_COUNT in a normal Zone ROI.
+    -- Main monitoring demo: CONGESTION, triggered by people per m² (people in the Zone ROI / Zone area).
     -- Create the General Merchandise camera mapping and monitoring rule through the demo UI; no checkout ROI is required.
-    -- Crowd density is informational only and requires the real Zone area; do not invent an area here.
+    -- The rule needs the measured Zone area and exactly one ROI covering it; enter the area in Store layout.
     -- All SLA policies/actions are preseeded. Congestion SLA priority is HIGH; its CRITICAL alert
     -- dispatches TT-03 (Redirect Customer Flow) to eligible, checked-in Floor Staff.
     -- Defense 1.1 demo seed. The entire reference and demo dataset commits together.
@@ -2998,7 +2998,7 @@ BEGIN TRY
     JOIN (VALUES (1, 'LONG_QUEUE', 'PEOPLE'),
                  (1, 'EXCESSIVE_WAIT', 'MINUTES'),
                  (1, 'CHECKOUT_CAPACITY', 'PEOPLE_PER_STAFFED_COUNTER'),
-                 (0, 'CONGESTION', 'PEOPLE')) r(checkout, event_code, unit)
+                 (0, 'CONGESTION', 'PEOPLE_PER_M2')) r(checkout, event_code, unit)
       ON r.checkout = CASE WHEN z.zone_type = 'CHECKOUT' THEN 1 ELSE 0 END
     JOIN dbo.OperationalEventType e ON e.code = r.event_code AND e.status = 'ACTIVE';
     IF @@ROWCOUNT <> 22 THROW 51241, 'Expected 22 monitoring rules.', 1;
