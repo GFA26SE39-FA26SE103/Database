@@ -2993,7 +2993,7 @@ BEGIN TRY
     SELECT c.config_id, e.event_type_id, 'OPERATIONAL_EVENT', r.warning, r.critical, r.unit, 5, 15, 5, 1,
            CASE WHEN e.code = 'CONGESTION' THEN N'{"warningExitThreshold":0.4,"criticalExitThreshold":0.8}'
                 WHEN e.code = 'CHECKOUT_CAPACITY'
-                THEN N'{"warningExitThreshold":1,"criticalExitThreshold":3,"minQueue":2,"noStaffedAlertLevel":"WARNING"}'
+                THEN N'{"warningExitThreshold":1,"criticalExitThreshold":3,"minQueue":2,"noStaffedAlertLevel":"CRITICAL"}'
                 ELSE N'{"warningExitThreshold":1,"criticalExitThreshold":3}' END
     FROM @DemoConfigs c
     JOIN dbo.Zone z ON z.zone_id = c.zone_id
@@ -3122,7 +3122,8 @@ INSERT dbo.ObstructionObject (name, prompt) VALUES
         INSERT dbo.OperationalEvent(camera_id,zone_id,metric_value,detected_at,metadata_json,status,created_at,
             event_type_id,priority,last_observed_at,cleared_at,updated_at)
         SELECT @historyCam,z.zone_id,v.metric,t.at_utc,
-            CONCAT(N'{"videoSourceType":"',v.src,'","fixture":"manager-demo"}'),'CLEARED',t.at_utc,
+            CONCAT(N'{"videoSourceType":"',v.src,'","fixture":"manager-demo"',CASE WHEN z.zone_type='CHECKOUT' THEN
+                CONCAT(N',"openingCheckout":{"queueCount":',IIF(v.event_code='EXCESSIVE_WAIT',5,CONVERT(int,v.metric)),',"staffedCounterCount":',1,'}') END,'}'),'CLEARED',t.at_utc,
             e.event_type_id,v.severity,DATEADD(second,-1,t.end_utc),t.end_utc,t.end_utc
         FROM @past p CROSS JOIN (VALUES
             ('D1-CHECKOUT-1','LONG_QUEUE',1110,12,8,'WARNING',1,'LIVE'),
@@ -3196,16 +3197,19 @@ INSERT dbo.ObstructionObject (name, prompt) VALUES
 
         -- Manager scenarios. Day offsets use the store calendar. Keep Checkout 1 isolated for the completed trial.
         -- Wait: recurring lunch peak. Capacity: 5 recent vs 1 previous. Entrance: two independent events in one hour.
+        -- Counter: Checkout 3 was mostly unattended, Checkout 4 always, Checkout 1 and 2 attended.
         -- Bakery: isolated short observation. Recorded video and missing provenance must not enter live analysis.
         INSERT dbo.OperationalEvent(camera_id,zone_id,metric_value,detected_at,metadata_json,status,created_at,
             event_type_id,priority,last_observed_at,cleared_at,updated_at)
         SELECT @historyCam,z.zone_id,v.metric,t.at_utc,
-            CONCAT(N'{"videoSourceType":"',v.src,'","fixture":"manager-scenarios"}'),'CLEARED',t.at_utc,
+            CONCAT(N'{"videoSourceType":"',v.src,'","fixture":"manager-scenarios"',CASE WHEN z.zone_type='CHECKOUT' THEN
+                CONCAT(N',"openingCheckout":{"queueCount":',IIF(v.event_code='EXCESSIVE_WAIT',5,CONVERT(int,v.metric)),',"staffedCounterCount":',
+                IIF(v.event_code='CHECKOUT_CAPACITY' OR z.code='D1-CHECKOUT-3' AND p.n%4<>0,0,1),'}') END,'}'),'CLEARED',t.at_utc,
             e.event_type_id,v.severity,DATEADD(second,-1,t.end_utc),t.end_utc,t.end_utc
         FROM @past p CROSS JOIN (VALUES
             ('D1-CHECKOUT-2','EXCESSIVE_WAIT',735,10,3,'WARNING','LIVE','1,2,3,4,5,6,7,8,9,10,11,12,13,14'),
             ('D1-CHECKOUT-2','EXCESSIVE_WAIT',765,7,3,'WARNING','LIVE','2,4,6,8,10,12,14'),
-            ('D1-CHECKOUT-4','CHECKOUT_CAPACITY',1035,9,3,'WARNING','LIVE','1,2,3,4,5,12'),
+            ('D1-CHECKOUT-4','CHECKOUT_CAPACITY',1035,9,4,'CRITICAL','LIVE','1,2,3,4,5,12'),
             ('D1-ENTRANCE','CONGESTION',905,4,3,'WARNING','LIVE','8,10,12,14'),
             ('D1-ENTRANCE','CONGESTION',940,4,3,'WARNING','LIVE','8,10,12,14'),
             ('D1-BAKERY','CONGESTION',655,2,3,'WARNING','LIVE','4'),
@@ -3270,6 +3274,30 @@ INSERT dbo.ObstructionObject (name, prompt) VALUES
         SELECT NEWID(),type_id,zone_id,@HistoryReporter,'STAFF_REPORT',title,disposition,
             CASE WHEN disposition='DISMISSED' THEN 'Not confirmed on inspection' END,
             DATEADD(minute,20,reported),reported,DATEADD(minute,20,reported),id FROM @cases;
+
+        -- An accepted action whose review day is today. The API counts the alarms seven days before and after it.
+        DECLARE @freezer uniqueidentifier=(SELECT zone_id FROM dbo.Zone WHERE code='D1-FROZEN'),
+            @checkAccepted datetime2=(SELECT DATEADD(hour,10,midnight) FROM @past WHERE n=8), @alarms int;
+        SELECT @alarms=COUNT(*) FROM @cases WHERE zone_id=@freezer AND reported<@checkAccepted;
+        INSERT dbo.Recommendation(recommendation_id,supermarket_id,zone_id,recommendation_type,title,description,
+            supporting_data_json,status,reviewed_by_user_id,reviewed_at,generated_at)
+        SELECT NEWID(),@DemoStoreId,@freezer,'REVIEW_HISTORICAL_INCIDENT_PREVENTION','Check Frozen Foods more often',
+            CONCAT(N'“Freezer temperature alarm” was reported ',@alarms,N' times. Add a check before 14:00.'),
+            (SELECT JSON_QUERY((SELECT DATEADD(day,-14,@DemoDay) AS [from],DATEADD(day,-9,@DemoDay) AS [to],'Asia/Ho_Chi_Minh' AS timeZone,
+                    @freezer AS zoneId,z.name AS zoneName,it.code AS eventType,it.name AS eventTypeName,@alarms AS eventCount,
+                    @alarms AS daysWithEvents,'INCIDENTS' AS [source],'LIVE' AS dataScope,'historical-pattern-v5' AS ruleVersion,
+                    JSON_QUERY(CONCAT(N'{"trigger":"REPEATED","priority":"MEDIUM","criticalCount":0,"repeatHour":14,"repeatDays":',@alarms,'}')) AS assessment
+                    FOR JSON PATH,WITHOUT_ARRAY_WRAPPER)) AS historicalEvidence,
+                JSON_QUERY((SELECT i.incident_id AS recordId,'INCIDENTS' AS [source],it.name AS typeName,z.name AS zoneName,i.created_at AS recordedAt,
+                    i.status,'STAFF_REPORT' AS sourceKind FROM dbo.Incident i WHERE i.zone_id=@freezer AND i.incident_type_id=it.incident_type_id
+                    AND i.created_at<@checkAccepted FOR JSON PATH)) AS historicalRecords,
+                JSON_QUERY(CONCAT(N'{"action":"CHECK_MORE_OFTEN","mainIssue":{"title":"Freezer temperature alarm","count":',@alarms,'}}')) AS context,
+                'standard-wording' AS historicalModel,
+                JSON_QUERY(CONCAT(N'{"action":"CHECK_MORE_OFTEN","reviewOn":"',CONVERT(char(10),@DemoDay,23),'"}')) AS actionPlan
+             FOR JSON PATH,WITHOUT_ARRAY_WRAPPER),
+            'ACCEPTED',@trialManager,@checkAccepted,DATEADD(hour,-1,@checkAccepted)
+        FROM dbo.Zone z JOIN dbo.IncidentType it ON it.code='EQUIPMENT_MALFUNCTION' WHERE z.zone_id=@freezer AND @alarms>0;
+        IF @@ROWCOUNT<>1 THROW 51353,'Check the Frozen Foods scenario.',1;
 
         DECLARE @spills table(id uniqueidentifier,reported datetime2(0));
         INSERT @spills SELECT NEWID(),DATEADD(minute,680,midnight) FROM @past WHERE n IN (1,3,5,9,12);
