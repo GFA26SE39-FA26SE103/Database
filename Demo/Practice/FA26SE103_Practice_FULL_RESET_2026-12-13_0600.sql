@@ -624,6 +624,7 @@ CREATE TABLE [dbo].[SLAPolicyAction](
 	[policy_id] [uniqueidentifier] NOT NULL,
 	[action_type] [nvarchar](120) NOT NULL,
 	[target_role_id] [uniqueidentifier] NULL,
+	[task_type_id] [uniqueidentifier] NULL,
 	[execution_mode] [nvarchar](80) NOT NULL,
 	[condition_json] [nvarchar](max) NULL,
 	[action_parameters_json] [nvarchar](max) NULL,
@@ -1271,6 +1272,13 @@ CREATE NONCLUSTERED INDEX [IX_SLAPolicyAction_TargetRoleId] ON [dbo].[SLAPolicyA
 WHERE ([target_role_id] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
+CREATE NONCLUSTERED INDEX [IX_SLAPolicyAction_TaskTypeId] ON [dbo].[SLAPolicyAction]
+(
+	[task_type_id] ASC
+)
+WHERE ([task_type_id] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
 CREATE NONCLUSTERED INDEX [IX_StaffReport_IncidentType] ON [dbo].[StaffReport]
 (
 	[incident_type_id] ASC
@@ -1903,6 +1911,11 @@ ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicyAct
 REFERENCES [dbo].[Role] ([role_id])
 GO
 ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [FK_SLAPolicyAction_TargetRole]
+GO
+ALTER TABLE [dbo].[SLAPolicyAction]  WITH CHECK ADD  CONSTRAINT [FK_SLAPolicyAction_TaskType] FOREIGN KEY([task_type_id])
+REFERENCES [dbo].[TaskType] ([task_type_id])
+GO
+ALTER TABLE [dbo].[SLAPolicyAction] CHECK CONSTRAINT [FK_SLAPolicyAction_TaskType]
 GO
 ALTER TABLE [dbo].[StaffReport]  WITH CHECK ADD  CONSTRAINT [FK_StaffReport_IncidentType] FOREIGN KEY([incident_type_id])
 REFERENCES [dbo].[IncidentType] ([incident_type_id])
@@ -2633,11 +2646,11 @@ BEGIN TRY
         LEFT JOIN dbo.SLAPolicy p ON p.task_type_id = t.task_type_id AND p.problem_domain = 'STANDALONE_TASK' AND p.is_enabled = 1
         GROUP BY t.task_type_id HAVING COUNT(p.policy_id) <> 1
     ) THROW 51234, 'Each demo task type needs one enabled standalone policy.', 1;
-    INSERT dbo.[SLAPolicyAction] ([action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled])
-    SELECT [action_id], [policy_id], [target_role_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled]
-    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"action_id":"12876E6D-F13C-468C-9864-5C148617D07B","policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{\"title\":null,\"instructions\":null,\"taskTypeCode\":null}","is_enabled":true},{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"B70187DD-2228-457A-97D7-7CBEF86C4E03","policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"title\":null,\"instructions\":null,\"taskTypeCode\":\"TT-01\"}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-05\"}","is_enabled":true},{"action_id":"990ECD77-37CD-4608-A727-A51E0E66C0EE","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_r' +
-        N'ole_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-03\"}","is_enabled":true},{"action_id":"9B0B8914-77A8-47B4-A1BF-B3896C0545EC","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"599B1329-45B1-479F-B704-C9FDAC6D926D","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","action_parameters_json":"{\"taskTypeCode\":\"TT-02\"}","is_enabled":true}]')
-    WITH ([action_id] uniqueidentifier '$.action_id', [policy_id] uniqueidentifier '$.policy_id', [target_role_id] uniqueidentifier '$.target_role_id', [action_type] nvarchar(max) '$.action_type', [execution_mode] nvarchar(max) '$.execution_mode', [condition_json] nvarchar(max) '$.condition_json', [action_parameters_json] nvarchar(max) '$.action_parameters_json', [is_enabled] bit '$.is_enabled');
+    INSERT dbo.[SLAPolicyAction] ([action_id], [policy_id], [target_role_id], [task_type_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled])
+    SELECT [action_id], [policy_id], [target_role_id], [task_type_id], [action_type], [execution_mode], [condition_json], [action_parameters_json], [is_enabled]
+    FROM OPENJSON(CONVERT(nvarchar(max), N'') + N'[{"action_id":"12876E6D-F13C-468C-9864-5C148617D07B","policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{\"title\":null,\"instructions\":null}","is_enabled":true},{"action_id":"05D6750E-782B-42F4-BABE-764C11C7B80F","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"B70187DD-2228-457A-97D7-7CBEF86C4E03","policy_id":"56DE0047-8962-4BCE-A18A-CEB1F92FF256","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","task_type_id":"69C1423E-F36B-1410-8EA3-00A58C1F9867","action_parameters_json":"{\"title\":null,\"instructions\":null}","is_enabled":true},{"action_id":"9C2DB118-721B-46CB-9984-83E9C9F130B0","policy_id":"70C269E5-B18C-495A-82AA-2D58969CA699","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","task_type_id":"85C1423E-F36B-1410-8EA3-00A58C1F9867","action_parameters_json":"{}","is_enabled":true},{"action_id":"990ECD77-37CD-4608-A727-A51E0E66C0EE","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"BA1FA062-3836-421D-B13B-B34F099D6A26","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_r' +
+        N'ole_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","task_type_id":"77C1423E-F36B-1410-8EA3-00A58C1F9867","action_parameters_json":"{}","is_enabled":true},{"action_id":"9B0B8914-77A8-47B4-A1BF-B3896C0545EC","policy_id":"AB08E9B4-9B1B-45D5-B0E6-76C43949CFBE","target_role_id":"ACF5423E-F36B-1410-8EA0-00A58C1F9867","action_type":"NOTIFY_OPERATOR","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"WARNING\"}","action_parameters_json":"{}","is_enabled":true},{"action_id":"599B1329-45B1-479F-B704-C9FDAC6D926D","policy_id":"433C8283-1D6A-4CBB-BD9D-ED09DA11B52D","target_role_id":null,"action_type":"CREATE_OPERATIONAL_TASK","execution_mode":"AUTOMATIC","condition_json":"{\"alert_level\":\"CRITICAL\"}","task_type_id":"70C1423E-F36B-1410-8EA3-00A58C1F9867","action_parameters_json":"{}","is_enabled":true}]')
+    WITH ([action_id] uniqueidentifier '$.action_id', [policy_id] uniqueidentifier '$.policy_id', [target_role_id] uniqueidentifier '$.target_role_id', [task_type_id] uniqueidentifier '$.task_type_id', [action_type] nvarchar(max) '$.action_type', [execution_mode] nvarchar(max) '$.execution_mode', [condition_json] nvarchar(max) '$.condition_json', [action_parameters_json] nvarchar(max) '$.action_parameters_json', [is_enabled] bit '$.is_enabled');
     IF (SELECT COUNT(*) FROM dbo.[SLAPolicyAction]) <> 8 THROW 51234, 'Seed count mismatch for SLAPolicyAction.', 1;
 
     -- Main monitoring demo: CONGESTION, triggered by PEOPLE_COUNT in a normal Zone ROI.
@@ -3159,6 +3172,39 @@ CREATE TABLE dbo.TrafficMetricBucket (
     CONSTRAINT CK_TrafficMetricBucket_Valid CHECK (observed_seconds BETWEEN 1 AND 300
         AND people_seconds >= 0 AND queue_seconds >= 0 AND DATEPART(second,bucket_utc)=0 AND DATEPART(minute,bucket_utc)%5=0)
 );
+
+-- V35: five-minute totals per checkout counter.
+CREATE TABLE dbo.CheckoutMetricBucket (
+    -- The Zone comes from the counter. A counter with history can be disabled, not deleted.
+    checkout_counter_id uniqueidentifier NOT NULL REFERENCES dbo.CheckoutCounter(checkout_counter_id),
+    bucket_utc datetime2(0) NOT NULL,
+    camera_id uniqueidentifier NOT NULL REFERENCES dbo.Camera(camera_id),
+    source_type nvarchar(20) NOT NULL CONSTRAINT CK_CheckoutMetricBucket_Source CHECK (source_type IN (N'LIVE', N'RECORDED')),
+    observed_seconds int NOT NULL,
+    -- NULL means not measured, never zero.
+    staffed_seconds int NULL,
+    busy_seconds int NULL,
+    finished_waits int NOT NULL,
+    total_wait_seconds int NOT NULL,
+    served_count int NOT NULL,
+    left_count int NOT NULL,
+    lost_count int NOT NULL,
+    CONSTRAINT PK_CheckoutMetricBucket PRIMARY KEY(checkout_counter_id,bucket_utc,camera_id,source_type),
+    CONSTRAINT CK_CheckoutMetricBucket_Interval CHECK (observed_seconds BETWEEN 1 AND 300
+        AND DATEPART(second,bucket_utc)=0 AND DATEPART(minute,bucket_utc)%5=0),
+    CONSTRAINT CK_CheckoutMetricBucket_Use CHECK (staffed_seconds BETWEEN 0 AND observed_seconds AND busy_seconds BETWEEN 0 AND staffed_seconds),
+    CONSTRAINT CK_CheckoutMetricBucket_Counts CHECK (finished_waits >= 0 AND total_wait_seconds >= 0 AND served_count >= finished_waits
+        AND left_count >= 0 AND lost_count >= 0)
+);
+CREATE INDEX IX_CheckoutMetricBucket_Period ON dbo.CheckoutMetricBucket(source_type,bucket_utc);
+
+-- V35: confirmed task types of a Staff Report.
+CREATE TABLE dbo.StaffReportTaskType (
+    report_id uniqueidentifier NOT NULL REFERENCES dbo.StaffReport(report_id),
+    task_type_id uniqueidentifier NOT NULL REFERENCES dbo.TaskType(task_type_id),
+    CONSTRAINT PK_StaffReportTaskType PRIMARY KEY (report_id, task_type_id)
+);
+CREATE INDEX IX_StaffReportTaskType_Task ON dbo.StaffReportTaskType(task_type_id);
 
 
     COMMIT TRANSACTION;

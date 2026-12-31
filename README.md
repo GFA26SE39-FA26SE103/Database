@@ -20,13 +20,19 @@ After V29, review [V30](FA26SE103_Database_V30_Hazard_Incident_Rules.sql) with t
 
 Offline checks: `python -m unittest discover -s tests -p "test_incident*.py"` with `INCIDENT_TEST_SQL_SERVER` unset. These checks do not establish SQL Server execution, migration application or runtime idempotency proof.
 
-### Obstruction objects (V31), traffic source (V32) and longest wait (V33)
+### Obstruction objects (V31), traffic source (V32), longest wait (V33), checkout totals and task type links (V35)
 
 - [V31](FA26SE103_Database_V31_Obstruction_Objects.sql) adds the `ObstructionObject` list that current Backends require for camera monitoring, with seven default objects. Admin maintains it in Web.
 - [V32](FA26SE103_Database_V32_Traffic_Source.sql) adds `source_type` (`LIVE` / `RECORDED`) to `TrafficMetricBucket` and its primary key. Apply it after V29 and **before** deploying the Backend with Customers & queues; existing rows stay `LIVE`.
 - [V33](FA26SE103_Database_V33_Traffic_Wait.sql) adds `max_wait_seconds` (longest checkout wait in the interval) to `TrafficMetricBucket`. Apply it after V32 and **before** deploying the Backend with Longest wait; existing rows stay `NULL` (not measured).
+- [V35](FA26SE103_Database_V35_Checkout_Metrics_And_Task_Type_Links.sql) makes three changes in one transaction:
+  - `CheckoutMetricBucket`: five-minute totals per checkout counter, camera and source (finished waits, total wait, served, left, lost). The Zone comes from the counter, so a counter with history can be disabled but not deleted. `staffed_seconds` and `busy_seconds` stay `NULL` until counter utilization is built.
+  - `SLAPolicyAction.task_type_id`: a foreign key to `TaskType`, filled from the JSON `taskTypeCode`. `condition_json` keeps the alert level or SLA milestone; `action_parameters_json` keeps title and instructions.
+  - `StaffReportTaskType`: the confirmed task types of each Staff Report, filled from `original_input_json`, which stays unchanged as the record of what was sent.
 
-All are rerunnable and remove no rows. `FA26SE103` (Main) has all three since 2026-12-31. Setup and the full reset scripts already include them.
+V35 lists any code that is not in `TaskType` and stops without changes. Run it twice: **before** deploying the matching Backend as it is, and again **after** that Backend is live with `@NewBackendIsLive = 1`, which picks up anything saved in between and removes `taskTypeCode` from the JSON. Do not use `1` while the older Backend is live.
+
+All are rerunnable and remove no rows. `FA26SE103` (Main) has V31 to V35 since 2026-12-31. Setup and the full reset scripts already include them.
 
 ## Choose the correct workflow
 

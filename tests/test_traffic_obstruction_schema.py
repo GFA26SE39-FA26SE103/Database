@@ -18,6 +18,18 @@ class TrafficObstructionSchemaTests(unittest.TestCase):
                 self.assertEqual(1, sql.count("CREATE TABLE dbo.TrafficMetricBucket"))
                 self.assertIn("PRIMARY KEY(zone_id,bucket_utc,camera_id,source_type)", sql)
                 self.assertEqual(1, sql.count("max_wait_seconds int NULL"))
+                self.assertEqual(1, sql.count("CREATE TABLE dbo.CheckoutMetricBucket"))
+
+    def test_checkout_metrics_match_the_migration(self):
+        def table(path):
+            sql = path.read_text(encoding="utf-8-sig")
+            start = sql.index("CREATE TABLE dbo.CheckoutMetricBucket")
+            return re.sub(r"\s+", " ", sql[start:sql.index("CREATE INDEX IX_CheckoutMetricBucket_Period", start)]).strip()
+
+        expected = table(ROOT / "FA26SE103_Database_V35_Checkout_Metrics_And_Task_Type_Links.sql")
+        for path in SCHEMAS:
+            with self.subTest(script=path.name):
+                self.assertEqual(expected, table(path))
 
     def test_migrations_only_add(self):
         for name in ("V31_Obstruction_Objects", "V32_Traffic_Source", "V33_Traffic_Wait"):
