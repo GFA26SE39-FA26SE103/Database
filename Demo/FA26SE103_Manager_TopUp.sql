@@ -1,4 +1,5 @@
--- Manager demo top-up. Run after FA26SE103_Database_Initial_Schema.sql, on the same database.
+-- Manager demo top-up. The Initial Schema demo already contains this script (keep both copies equal).
+-- Run this file alone only to fill later days without a reset.
 -- Adds rows only; the one update fills check-in/out on past seeded shifts that have none.
 -- 1. Repeats the latest seeded week for every missing day up to yesterday (Vietnam time).
 -- 2. Adds finished Tasks with SLA times for the seeded events and incidents.
@@ -90,7 +91,7 @@ SELECT x.event_id, x.incident_id, x.zone_id, tt.task_type_id, p.policy_id, LEFT(
     IIF(c.is_cancelled = 1, x.end_utc, NULL), h.roll
 FROM (
     SELECT e.event_id, CAST(NULL AS uniqueidentifier) AS incident_id, e.zone_id, e.detected_at AS at_utc, e.cleared_at AS end_utc,
-        CONCAT(et.name, N' — ', z.name) AS title, 0 AS dismissed, e.event_type_id, CAST(NULL AS uniqueidentifier) AS incident_type_id
+        CONCAT(et.name, NCHAR(32), NCHAR(8212), NCHAR(32), z.name) AS title, 0 AS dismissed, e.event_type_id, CAST(NULL AS uniqueidentifier) AS incident_type_id
     FROM dbo.OperationalEvent e JOIN dbo.OperationalEventType et ON et.event_type_id = e.event_type_id JOIN dbo.Zone z ON z.zone_id = e.zone_id
     WHERE e.camera_id = @cam AND e.status = 'CLEARED' AND JSON_VALUE(e.metadata_json, '$.videoSourceType') = 'LIVE'
         AND NOT EXISTS (SELECT 1 FROM dbo.Task t WHERE t.event_id = e.event_id)

@@ -1,6 +1,6 @@
 # Manager · kịch bản kiểm thử Recommendation
 
-**Chỉ dùng Initial cho DB demo được phép xóa toàn bộ dữ liệu.** Chọn đúng DB trong SSMS và chạy toàn bộ Demo/FA26SE103_Database_Initial_Schema.sql trong cùng cửa sổ. Không cần SQLCMD. Mặc định @ManagerDemo = 1 lấy ngày Việt Nam lúc reset. Đổi về 0 để dùng lại kịch bản 13/12/2026. DB cần giữ dữ liệu chỉ chạy V29 trên nền V28.
+**Chỉ dùng Initial cho DB demo được phép xóa toàn bộ dữ liệu.** Chọn đúng DB trong SSMS và chạy toàn bộ Demo/FA26SE103_Database_Initial_Schema.sql trong cùng cửa sổ. Không cần SQLCMD. File này đã gồm Manager top-up và V34, không phải chạy thêm file nào. Mặc định @ManagerDemo = 1 lấy ngày Việt Nam lúc reset. Đổi về 0 để dùng lại kịch bản 13/12/2026. DB cần giữ dữ liệu chỉ chạy V29 trên nền V28.
 
 ## Luồng chính
 
