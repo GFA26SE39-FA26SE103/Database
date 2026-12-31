@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = [ROOT / "Setup/FA26SE103_Create_Schema.sql", *sorted((ROOT / "Demo").glob("*.sql"))]
+SCRIPTS = [ROOT / "Setup/FA26SE103_Create_Schema.sql", *sorted((ROOT / "Demo").glob("*_Database_*.sql"))]
 STATUSES = {"DETECTED", "DISPATCHED", "IN_HANDLING", "PENDING_VERIFICATION", "CLOSED", "DISMISSED"}
 
 

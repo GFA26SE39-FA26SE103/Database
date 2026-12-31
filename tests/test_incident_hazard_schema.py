@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = [ROOT / "Setup/FA26SE103_Create_Schema.sql",
-           *sorted((ROOT / "Demo").glob("*.sql")),
+           *sorted((ROOT / "Demo").glob("*_Database_*.sql")),
            ROOT / "Demo/Practice/FA26SE103_Practice_FULL_RESET_2026-12-13_0600.sql"]
 MIGRATION = ROOT / "FA26SE103_Database_V30_Hazard_Incident_Rules.sql"
 

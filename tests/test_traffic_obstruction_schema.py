@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = [ROOT / "Setup/FA26SE103_Create_Schema.sql",
-           *sorted((ROOT / "Demo").glob("*.sql")),
+           *sorted((ROOT / "Demo").glob("*_Database_*.sql")),
            ROOT / "Demo/Practice/FA26SE103_Practice_FULL_RESET_2026-12-13_0600.sql"]
 
 
@@ -17,9 +17,10 @@ class TrafficObstructionSchemaTests(unittest.TestCase):
                 self.assertEqual(1, sql.count("CREATE TABLE dbo.ObstructionObject"))
                 self.assertEqual(1, sql.count("CREATE TABLE dbo.TrafficMetricBucket"))
                 self.assertIn("PRIMARY KEY(zone_id,bucket_utc,camera_id,source_type)", sql)
+                self.assertEqual(1, sql.count("max_wait_seconds int NULL"))
 
     def test_migrations_only_add(self):
-        for name in ("V31_Obstruction_Objects", "V32_Traffic_Source"):
+        for name in ("V31_Obstruction_Objects", "V32_Traffic_Source", "V33_Traffic_Wait"):
             sql = (ROOT / f"FA26SE103_Database_{name}.sql").read_text(encoding="utf-8")
             code = re.sub(r"--[^\n]*", "", sql)
             self.assertNotRegex(code, r"(?i)\b(DELETE|TRUNCATE|UPDATE|MERGE)\b|DROP\s+(TABLE|COLUMN)")

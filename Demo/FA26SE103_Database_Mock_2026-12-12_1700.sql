@@ -3081,6 +3081,7 @@ CREATE TABLE dbo.TrafficMetricBucket (
     observed_seconds int NOT NULL,
     people_seconds bigint NOT NULL,
     queue_seconds bigint NULL,
+    max_wait_seconds int NULL CONSTRAINT CK_TrafficMetricBucket_Wait CHECK (max_wait_seconds >= 0),
     source_type nvarchar(20) NOT NULL CONSTRAINT DF_TrafficMetricBucket_Source DEFAULT (N'LIVE')
         CONSTRAINT CK_TrafficMetricBucket_Source CHECK (source_type IN (N'LIVE', N'RECORDED')),
     CONSTRAINT PK_TrafficMetricBucket PRIMARY KEY(zone_id,bucket_utc,camera_id,source_type),

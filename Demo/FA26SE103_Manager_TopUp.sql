@@ -38,9 +38,13 @@ FROM @days d JOIN dbo.OperationalEvent e
 WHERE e.camera_id = @cam AND e.status = 'CLEARED';
 DECLARE @events int = @@ROWCOUNT;
 
-INSERT dbo.TrafficMetricBucket (zone_id, bucket_utc, camera_id, configuration_key, observed_seconds, people_seconds, queue_seconds, source_type)
+-- Rows seeded before V33 have no wait yet. Same synthetic formula as the Initial Schema demo.
+UPDATE dbo.TrafficMetricBucket SET max_wait_seconds = queue_seconds * 65 / observed_seconds + DATEPART(minute, bucket_utc) / 5 % 4 * 5
+WHERE camera_id = @cam AND queue_seconds IS NOT NULL AND max_wait_seconds IS NULL;
+
+INSERT dbo.TrafficMetricBucket (zone_id, bucket_utc, camera_id, configuration_key, observed_seconds, people_seconds, queue_seconds, max_wait_seconds, source_type)
 SELECT b.zone_id, DATEADD(day, d.shift_days, b.bucket_utc), b.camera_id, b.configuration_key, b.observed_seconds,
-    b.people_seconds, b.queue_seconds, b.source_type
+    b.people_seconds, b.queue_seconds, b.max_wait_seconds, b.source_type
 FROM @days d JOIN dbo.TrafficMetricBucket b
     ON CONVERT(date, DATEADD(hour, 7, b.bucket_utc)) = DATEADD(day, -d.shift_days, d.day)
 WHERE b.camera_id = @cam;

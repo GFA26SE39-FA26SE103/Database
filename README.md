@@ -20,12 +20,13 @@ After V29, review [V30](FA26SE103_Database_V30_Hazard_Incident_Rules.sql) with t
 
 Offline checks: `python -m unittest discover -s tests -p "test_incident*.py"` with `INCIDENT_TEST_SQL_SERVER` unset. These checks do not establish SQL Server execution, migration application or runtime idempotency proof.
 
-### Obstruction objects (V31) and traffic source (V32)
+### Obstruction objects (V31), traffic source (V32) and longest wait (V33)
 
 - [V31](FA26SE103_Database_V31_Obstruction_Objects.sql) adds the `ObstructionObject` list that current Backends require for camera monitoring, with seven default objects. Admin maintains it in Web.
 - [V32](FA26SE103_Database_V32_Traffic_Source.sql) adds `source_type` (`LIVE` / `RECORDED`) to `TrafficMetricBucket` and its primary key. Apply it after V29 and **before** deploying the Backend with Customers & queues; existing rows stay `LIVE`.
+- [V33](FA26SE103_Database_V33_Traffic_Wait.sql) adds `max_wait_seconds` (longest checkout wait in the interval) to `TrafficMetricBucket`. Apply it after V32 and **before** deploying the Backend with Longest wait; existing rows stay `NULL` (not measured).
 
-Both are rerunnable and remove no rows. `FA26SE103` (Main) has both since 2026-12-31. Setup and the full reset scripts already include them.
+All are rerunnable and remove no rows. `FA26SE103` (Main) has all three since 2026-12-31. Setup and the full reset scripts already include them.
 
 ## Choose the correct workflow
 

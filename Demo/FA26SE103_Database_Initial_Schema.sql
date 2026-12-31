@@ -1516,6 +1516,7 @@ CREATE TABLE dbo.TrafficMetricBucket (
     observed_seconds int NOT NULL,
     people_seconds bigint NOT NULL,
     queue_seconds bigint NULL,
+    max_wait_seconds int NULL CONSTRAINT CK_TrafficMetricBucket_Wait CHECK (max_wait_seconds >= 0),
     source_type nvarchar(20) NOT NULL CONSTRAINT DF_TrafficMetricBucket_Source DEFAULT (N'LIVE')
         CONSTRAINT CK_TrafficMetricBucket_Source CHECK (source_type IN (N'LIVE', N'RECORDED')),
     CONSTRAINT PK_TrafficMetricBucket PRIMARY KEY(zone_id,bucket_utc,camera_id,source_type),
@@ -3234,6 +3235,9 @@ INSERT dbo.ObstructionObject (name, prompt) VALUES
         FROM dbo.TrafficMetricBucket b JOIN dbo.Zone z ON z.zone_id=b.zone_id
         JOIN @past p ON b.bucket_utc>=DATEADD(hour,13,p.midnight) AND b.bucket_utc<DATEADD(hour,14,p.midnight)
         WHERE z.code='D1-CHECKOUT-3' AND p.n>=8 AND b.camera_id=@historyCam;
+        -- Synthetic longest wait: about one minute per queued person.
+        UPDATE dbo.TrafficMetricBucket SET max_wait_seconds=queue_seconds*65/observed_seconds+DATEPART(minute,bucket_utc)/5%4*5
+        WHERE camera_id=@historyCam AND queue_seconds IS NOT NULL;
 
         -- Report-linked incidents. The dismissed and single-report cases exercise eligibility and monitoring.
         DECLARE @cases table (id uniqueidentifier PRIMARY KEY, zone_id uniqueidentifier, type_id uniqueidentifier,
