@@ -2695,6 +2695,7 @@ BEGIN TRY
             N'https://supermarket-api.kitsuracloud.com/api/floors/76fe662d-9209-4c08-a1f4-7dc4d4be8728/map?v=cld1%3Av5ydvdcv%3A76fe662d92094c08a1f47dc4d4be8728%3A8107ce34e9d9ebd1710d2da92f937815%3Apng', 1573, 1000, @DemoNow, @DemoNow);
     IF @@ROWCOUNT <> 2 THROW 51242, 'Expected two demo floors with their uploaded maps.', 1;
 
+    -- Zone areas are sample values scaled from the map, not measurements. Replace them in Store layout for a real camera view.
     -- Demo layout from Main, including General Merchandise for the live assignment.
     -- Rectangle bounds use normalized map coordinates.
     INSERT dbo.Zone (zone_id, floor_id, code, name, zone_type, map_polygon, status, created_at, updated_at, color_hex, area_m2, min_staff)
@@ -2705,33 +2706,33 @@ BEGIN TRY
             ORDER BY p.ordinal FOR JSON PATH),
            z.status, @DemoNow, @DemoNow, z.color, z.area_m2, z.min_staff
     FROM (VALUES
-        ('7ec1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-1', N'Checkout 1', 'CHECKOUT', 'ACTIVE', '#3B82F6', NULL, 0,
+        ('7ec1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-1', N'Checkout 1', 'CHECKOUT', 'ACTIVE', '#3B82F6', 10, 0,
          0.34027343596191134, 0.5843577856138671, 0.43022378240562553, 0.8290358073104884),
-        ('80c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-2', N'Checkout 2', 'CHECKOUT', 'ACTIVE', '#2563EB', NULL, 0,
+        ('80c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CHECKOUT-2', N'Checkout 2', 'CHECKOUT', 'ACTIVE', '#2563EB', 10, 0,
          0.4334990917559756, 0.5824025423800873, 0.5136731068045356, 0.8270805640767086),
         ('0263e305-aeb4-4fc7-8725-48f88bcf9d7a', @RetailFloorId, 'D1-CHECKOUT-3', N'Checkout 3', 'CHECKOUT', 'ACTIVE', '#3B82F6', 10, 0,
          0.5167805509004715, 0.5826713894435482, 0.6068987056982099, 0.8300134624918651),
         ('0fc6deb9-e193-48b5-afdf-67b9ffea3c04', @RetailFloorId, 'D1-CHECKOUT-4', N'Checkout 4', 'CHECKOUT', 'ACTIVE', '#3B82F6', 10, 0,
          0.6100061497941458, 0.5826713894435482, 0.6982597926140107, 0.8339239489594248),
-        ('82c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-AISLE', N'Household Aisle', 'STORE_AISLE', 'ACTIVE', '#22C55E', NULL, 0,
+        ('82c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-AISLE', N'Household Aisle', 'STORE_AISLE', 'ACTIVE', '#22C55E', 23, 0,
          0.41236788013955616, 0.18608951353244024, 0.5310751806644282, 0.5523646270408215),
-        ('88c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-ENTRANCE', N'Store Entrance', 'ENTRANCE', 'ACTIVE', '#14B8A6', NULL, 0,
+        ('88c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-ENTRANCE', N'Store Entrance', 'ENTRANCE', 'ACTIVE', '#14B8A6', 5, 0,
          0.43, 0.885, 0.552, 0.97),
-        ('8ac1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-EXIT', N'Customer Exit', 'ENTRANCE', 'ACTIVE', '#64748B', NULL, 0,
+        ('8ac1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-EXIT', N'Customer Exit', 'ENTRANCE', 'ACTIVE', '#64748B', 4, 0,
          0.598, 0.885, 0.692, 0.97),
-        ('8cc1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-BEVERAGES', N'Beverage Aisle', 'STORE_AISLE', 'ACTIVE', '#0EA5E9', NULL, 0,
+        ('8cc1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-BEVERAGES', N'Beverage Aisle', 'STORE_AISLE', 'ACTIVE', '#0EA5E9', 21, 0,
          0.17868241684633912, 0.19, 0.28931008959990606, 0.5582304462474591),
-        ('8ec1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-SNACKS', N'Snack Aisle', 'STORE_AISLE', 'ACTIVE', '#F97316', NULL, 0,
+        ('8ec1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-SNACKS', N'Snack Aisle', 'STORE_AISLE', 'ACTIVE', '#F97316', 23, 0,
          0.2911746015777795, 0.19, 0.4092603791432303, 0.5543199597798993),
-        ('90c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CARE', N'Personal Care', 'STORE_AISLE', 'ACTIVE', '#EC4899', NULL, 0,
+        ('90c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-CARE', N'Personal Care', 'STORE_AISLE', 'ACTIVE', '#EC4899', 26, 0,
          0.5316966467234593, 0.19, 0.6659415091303503, 0.5523646270408215),
-        ('92c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-DAIRY', N'Dairy & Refrigerated', 'STORE_AISLE', 'ACTIVE', '#06B6D4', NULL, 0,
+        ('92c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-DAIRY', N'Dairy & Refrigerated', 'STORE_AISLE', 'ACTIVE', '#06B6D4', 23, 0,
          0.121, 0.07, 0.558, 0.17),
-        ('94c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-FROZEN', N'Frozen Foods', 'STORE_AISLE', 'ACTIVE', '#6366F1', NULL, 0,
+        ('94c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-FROZEN', N'Frozen Foods', 'STORE_AISLE', 'ACTIVE', '#6366F1', 10, 0,
          0.66, 0.066, 0.849, 0.164),
-        ('96c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-PRODUCE', N'Fresh Produce', 'STORE_AISLE', 'ACTIVE', '#84CC16', NULL, 0,
+        ('96c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-PRODUCE', N'Fresh Produce', 'STORE_AISLE', 'ACTIVE', '#84CC16', 30, 0,
          0.05, 0.126, 0.1805469288242126, 0.5640962654540966),
-        ('98c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-BAKERY', N'Bakery', 'STORE_AISLE', 'ACTIVE', '#B45309', NULL, 0,
+        ('98c1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-BAKERY', N'Bakery', 'STORE_AISLE', 'ACTIVE', '#B45309', 13, 0,
          0.052, 0.665, 0.199, 0.828),
         ('9ac1433e-f36b-1410-8ea4-00a58c1f9867', @RetailFloorId, 'D1-STORAGE', N'Stockroom', 'STAFF_SERVICE', 'ACTIVE', '#78716C', NULL, 0,
          0.865, 0.028, 0.981, 0.19),
@@ -2989,16 +2990,17 @@ BEGIN TRY
 
     INSERT dbo.MonitoringRule (config_id, event_type_id, outcome_type, warning_threshold, critical_threshold,
                                threshold_unit, sustain_sec, cooldown_sec, clear_duration_sec, enabled, parameters_json)
-    SELECT c.config_id, e.event_type_id, 'OPERATIONAL_EVENT', 2, 4, r.unit, 5, 15, 5, 1,
-           CASE WHEN e.code = 'CHECKOUT_CAPACITY'
+    SELECT c.config_id, e.event_type_id, 'OPERATIONAL_EVENT', r.warning, r.critical, r.unit, 5, 15, 5, 1,
+           CASE WHEN e.code = 'CONGESTION' THEN N'{"warningExitThreshold":0.4,"criticalExitThreshold":0.8}'
+                WHEN e.code = 'CHECKOUT_CAPACITY'
                 THEN N'{"warningExitThreshold":1,"criticalExitThreshold":3,"minQueue":2,"noStaffedAlertLevel":"WARNING"}'
                 ELSE N'{"warningExitThreshold":1,"criticalExitThreshold":3}' END
     FROM @DemoConfigs c
     JOIN dbo.Zone z ON z.zone_id = c.zone_id
-    JOIN (VALUES (1, 'LONG_QUEUE', 'PEOPLE'),
-                 (1, 'EXCESSIVE_WAIT', 'MINUTES'),
-                 (1, 'CHECKOUT_CAPACITY', 'PEOPLE_PER_STAFFED_COUNTER'),
-                 (0, 'CONGESTION', 'PEOPLE_PER_M2')) r(checkout, event_code, unit)
+    JOIN (VALUES (1, 'LONG_QUEUE', 'PEOPLE', 2.0, 4.0),
+                 (1, 'EXCESSIVE_WAIT', 'MINUTES', 2.0, 4.0),
+                 (1, 'CHECKOUT_CAPACITY', 'PEOPLE_PER_STAFFED_COUNTER', 2.0, 4.0),
+                 (0, 'CONGESTION', 'PEOPLE_PER_M2', 0.5, 1.0)) r(checkout, event_code, unit, warning, critical)
       ON r.checkout = CASE WHEN z.zone_type = 'CHECKOUT' THEN 1 ELSE 0 END
     JOIN dbo.OperationalEventType e ON e.code = r.event_code AND e.status = 'ACTIVE';
     IF @@ROWCOUNT <> 22 THROW 51241, 'Expected 22 monitoring rules.', 1;
