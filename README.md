@@ -34,6 +34,7 @@ Both are rerunnable and remove no rows. `FA26SE103` (Main) has both since 2026-1
 | Initialize a new, empty database | [Fresh setup](Setup/FA26SE103_Create_Schema.sql) | Creates schema and bootstrap reference catalogs/policies; no demo users, layout or runtime history |
 | Upgrade an existing database | Review the applicable versioned SQL files in the repository root | Script-specific; inspect dependencies, guards and target state first |
 | Rebuild the council demo dataset | [Main demo reset](Demo/FA26SE103_Database_Initial_Schema.sql) | **Deletes all user tables and their data in the selected database** |
+| Fill Manager demo days up to yesterday | [Manager top-up](Demo/FA26SE103_Manager_TopUp.sql), after the main demo reset | Adds synthetic events, incidents, traffic and finished Tasks with SLA; fills missing check-ins on past seeded shifts. Rerunnable, deletes nothing |
 | Rebuild the dated mock dataset | [Mock reset](Demo/FA26SE103_Database_Mock_2026-12-12_1700.sql) | Destructive demo workflow; inspect the script before running |
 | Prepare a practice session | [Practice scripts](Demo/Practice) | Inspect each file: the folder includes both an additive script and a full-reset script |
 
